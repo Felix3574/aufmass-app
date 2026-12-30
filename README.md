@@ -14,3 +14,8 @@ Stand: Projekte und Räume, Grundriss passt sich den Messwerten an, Türen, Fens
 
 - [PointerEvent/bosch-plr-demo](https://github.com/PointerEvent/bosch-plr-demo) (MIT), getestet mit PLR 50 C
 - [oberbichler/bosch-plr](https://github.com/oberbichler/bosch-plr), Telegrammaufbau und Prüfsumme
+
+## Für später (zum Schluss, wenn alles andere steht)
+
+- App über Google Drive bereitstellen, ähnlich wie beim Kistenviewer. Vorher klären, wie der gebaut ist
+  (Apps-Script-Link oder APK) und ob Bluetooth auf diesem Weg funktioniert.
