@@ -1,0 +1,560 @@
+// Oberfläche: Projekte → Räume → Raum
+'use strict';
+
+// ---- Daten ----
+const SPEICHER = 'aufmass-projekte';
+const VORLAGEN = [
+  ['Rechteck', [[0,0],[4,0],[4,3],[0,3]]],
+  ['L-Form', [[0,0],[5,0],[5,2],[3,2],[3,4],[0,4]]],
+  ['Mit Schräge', [[0,0],[3,0],[4,1],[4,3],[0,3]]],
+  ['U-Form', [[0,0],[1.5,0],[1.5,1.5],[3.5,1.5],[3.5,0],[5,0],[5,3.5],[0,3.5]]],
+];
+const STANDARD = {
+  tuer: { b: 0.885, h: 2.01, br: 0 },
+  fenster: { b: 1.2, h: 1.2, br: 0.9 },
+};
+const NAMEN = { tuer: 'Tür', fenster: 'Fenster', b: 'Breite', h: 'Höhe', a: 'Abstand links', br: 'Brüstung' };
+
+// Ältere Räume ergänzen und auf gleichen Umlaufsinn bringen ("links" = von innen gesehen)
+function anpassen(raum) {
+  raum.h ??= null;
+  raum.oeffnungen ??= [];
+  if (umlauf(raum.punkte) < 0 && !raum.oeffnungen.length) {
+    raum.punkte = [raum.punkte[0], ...raum.punkte.slice(1).reverse()];
+    raum.masse = [...raum.masse].reverse();
+  }
+  return raum;
+}
+
+let daten;
+try { daten = JSON.parse(localStorage.getItem(SPEICHER)); } catch { /* neu anfangen */ }
+daten ||= { projekte: [] };
+// Das leere Startprojekt der früheren Version nicht anzeigen
+daten.projekte = daten.projekte.filter(p => p.raeume.length || p.name !== 'Projekt 1');
+daten.projekte.forEach(p => p.raeume.forEach(anpassen));
+
+let ansicht = { seite: 'projekte', p: 0, r: 0 };   // projekte | raeume | neu | zeichnen | raum
+let ziel = null;    // wohin der nächste Messwert geht
+let ecken = [];
+let verlauf = [];
+let letzterWert = null;
+
+const $ = id => document.getElementById(id);
+const projekt = () => daten.projekte[ansicht.p];
+const raum = () => projekt()?.raeume[ansicht.r];
+const merken = () => { verlauf.push(JSON.stringify(daten)); if (verlauf.length > 50) verlauf.shift(); };
+const speichern = () => localStorage.setItem(SPEICHER, JSON.stringify(daten));
+
+function h(tag, attribute = {}, ...kinder) {
+  const e = document.createElement(tag);
+  Object.assign(e, attribute);
+  e.append(...kinder.filter(k => k != null));
+  return e;
+}
+
+// ---- Dialoge und Meldungen ----
+function frage(titel, { wert = null, text = '', ja = 'Speichern', zahlen = false } = {}) {
+  const d = $('dialog'), feld = d.querySelector('input');
+  d.querySelector('h2').textContent = titel;
+  d.querySelector('p').textContent = text;
+  d.querySelector('[value=ja]').textContent = ja;
+  feld.hidden = wert === null;
+  feld.value = wert ?? '';
+  feld.inputMode = zahlen ? 'decimal' : 'text';
+  d.returnValue = '';
+  d.showModal();
+  if (wert !== null) feld.select();
+  return new Promise(fertig => d.addEventListener('close', () => {
+    fertig(d.returnValue === 'ja' ? (wert === null ? true : feld.value.trim()) : null);
+  }, { once: true }));
+}
+// Enter im Eingabefeld bestätigt, statt abzubrechen
+$('dialog').querySelector('input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); $('dialog').close('ja'); }
+});
+
+let toastUhr;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  clearTimeout(toastUhr);
+  toastUhr = setTimeout(() => { $('toast').hidden = true; }, 3500);
+}
+
+function meldeStatus(zustand, text) {
+  $('verbinden').className = zustand;
+  $('verbinden').lastElementChild.textContent = { an: 'Verbunden', sucht: 'Verbinde …', aus: 'Verbinden' }[zustand];
+  if (text) toast(text);
+}
+
+// ---- Navigation (auch mit der Zurück-Taste von Android) ----
+function gehe(seite, werte = {}, ersetzen = false) {
+  ansicht = { ...ansicht, ...werte, seite };
+  history[ersetzen ? 'replaceState' : 'pushState'](ansicht, '');
+  if (seite === 'raum') { ziel = null; waehleOffene(0); }
+  if (seite === 'zeichnen') ecken = [];
+  zeigen();
+}
+addEventListener('popstate', e => {
+  ansicht = e.state ?? { seite: 'projekte', p: 0, r: 0 };
+  ziel = null;
+  if (ansicht.seite === 'raum' && raum()) waehleOffene(0);
+  zeigen();
+});
+
+// ---- Listen ----
+function miniatur(punkte, raumdaten) {
+  const svg = element('svg', {});
+  grundriss(svg, raumdaten ?? { punkte, masse: punkte.map(() => null), oeffnungen: [] }, { breite: 56, hoehe: 56, klein: true });
+  return svg;
+}
+
+function eintrag(bild, name, details, aktion) {
+  return h('button', { className: 'eintrag', onclick: aktion }, bild, h('div', {}, h('b', { textContent: name }), h('small', { textContent: details })));
+}
+
+const anzahlRaeume = n => n === 1 ? '1 Raum' : `${n} Räume`;
+const summe = (raeume, feld) => raeume.reduce((s, r) => s + (kennzahlen(r)[feld] ?? 0), 0);
+
+function zeigeProjekte() {
+  const liste = daten.projekte.map((p, i) => {
+    const bild = p.raeume[0] ? miniatur(null, p.raeume[0]) : miniatur(VORLAGEN[0][1]);
+    const boden = summe(p.raeume, 'boden');
+    return eintrag(bild, p.name, anzahlRaeume(p.raeume.length) + (boden ? `, ${zahl(boden)} m²` : ''), () => gehe('raeume', { p: i }));
+  });
+  if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Projekt. Lege eins an, zum Beispiel für eine Wohnung oder Baustelle.' }));
+  $('liste').replaceChildren(...liste, h('button', { className: 'link', textContent: 'Verbindungsprobleme?', onclick: () => $('hilfe').showModal() }));
+  $('aktion').replaceChildren(h('button', { className: 'haupt', textContent: 'Neues Projekt', onclick: neuesProjekt }));
+}
+
+function zeigeRaeume() {
+  const liste = projekt().raeume.map((r, i) => {
+    const k = kennzahlen(r);
+    const details = [k.boden != null ? `Boden ${zahl(k.boden)} m²` : 'Noch nicht vermessen', k.wand != null ? `Wände ${zahl(k.wand)} m²` : null].filter(Boolean).join(', ');
+    return eintrag(miniatur(null, r), r.name, details, () => gehe('raum', { r: i }));
+  });
+  if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Raum in diesem Projekt.' }));
+  $('liste').replaceChildren(...liste, h('button', { className: 'link', textContent: 'Projekt löschen', onclick: projektLoeschen }));
+  $('aktion').replaceChildren(
+    h('button', { textContent: 'Als PDF speichern', onclick: pdf, disabled: !projekt().raeume.length }),
+    h('button', { className: 'haupt', textContent: 'Raum hinzufügen', onclick: () => gehe('neu') }));
+}
+
+function zeigeVorlagen() {
+  const karten = VORLAGEN.map(([name, punkte]) => {
+    const bild = miniatur(punkte);
+    return h('button', { onclick: () => raumAnlegen(punkte.map(p => [...p])) }, bild, name);
+  });
+  karten.push(h('button', { className: 'haupt', textContent: 'Selbst zeichnen', onclick: () => gehe('zeichnen', {}, true) }));
+  $('liste').replaceChildren(h('div', { className: 'vorlagen' }, ...karten));
+  $('aktion').replaceChildren();
+}
+
+// ---- Raum-Editor ----
+const groesse = () => ({ breite: $('blatt').clientWidth, hoehe: $('blatt').clientHeight });
+
+// Nächste Wand ohne Maß; sind alle gemessen, die Raumhöhe
+function waehleOffene(von) {
+  const masse = raum().masse;
+  for (let k = 0; k < masse.length; k++) {
+    const i = (von + k) % masse.length;
+    if (masse[i] == null) { ziel = { art: 'wand', i }; return; }
+  }
+  ziel = raum().h == null ? { art: 'hoehe' } : null;
+}
+
+function zielWert() {
+  const r = raum();
+  if (ziel.art === 'wand') return r.masse[ziel.i];
+  if (ziel.art === 'hoehe') return r.h;
+  const o = r.oeffnungen[ziel.j];
+  return ziel.feld === 'a' ? lage(r, loese(r), o).ab : o[ziel.feld];
+}
+
+function setzeWert(wert) {
+  if (ansicht.seite !== 'raum' || !ziel) return;
+  merken();
+  const r = raum();
+  if (ziel.art === 'wand') {
+    r.masse[ziel.i] = wert;
+    if (wert != null) waehleOffene(ziel.i + 1);
+  } else if (ziel.art === 'hoehe') {
+    r.h = wert;
+    if (wert != null) waehleOffene(0);
+  } else {
+    const o = r.oeffnungen[ziel.j];
+    o[ziel.feld] = wert;
+    o.gemessen[ziel.feld] = wert != null;
+    // Nach der Breite gleich die Höhe
+    if (ziel.feld === 'b' && !o.gemessen.h) ziel = { ...ziel, feld: 'h' };
+  }
+  speichern();
+  zeigen();
+}
+
+function neuerMesswert(meter) {
+  letzterWert = meter;
+  if (ansicht.seite === 'raum' && ziel && !$('dialog').open) setzeWert(meter);
+  else toast(`Gemessen: ${zahl(meter, 3)} m. Zum Eintragen einen Raum öffnen und ein Feld antippen.`);
+}
+
+async function tippeWert() {
+  const alt = zielWert();
+  const text = await frage('Maß in Metern', { wert: alt == null ? '' : String(+alt.toFixed(3)).replace('.', ','), zahlen: true, text: ziel.art === 'oeff' ? '' : 'Leer lassen, um das Maß zu entfernen.' });
+  if (text === null) return;
+  if (text === '') { if (ziel.art !== 'oeff') setzeWert(null); return; }
+  const meter = Number(text.replace(',', '.'));
+  if (meter > 0 || (meter === 0 && ['a', 'br'].includes(ziel.feld))) setzeWert(meter);
+  else toast('Bitte eine Zahl eingeben, zum Beispiel 3,45.');
+}
+
+function neueOeffnung(typ) {
+  const r = raum(), g = loese(r);
+  // Gewählte Wand, sonst die Wand der gewählten Öffnung, sonst die längste
+  const wand = ziel?.art === 'wand' ? ziel.i : ziel?.art === 'oeff' ? r.oeffnungen[ziel.j].wand
+    : g.laengen.indexOf(Math.max(...g.laengen));
+  merken();
+  r.oeffnungen.push({ typ, wand, a: null, ...STANDARD[typ], gemessen: {} });
+  ziel = { art: 'oeff', j: r.oeffnungen.length - 1, feld: 'b' };
+  speichern();
+  zeigen();
+}
+
+function zeigePanel() {
+  const r = raum(), panel = $('panel');
+  const taste = (text, aktion, attribute = {}) => h('button', { textContent: text, onclick: aktion, ...attribute });
+  const wertTaste = () => {
+    const w = zielWert();
+    return h('button', { className: 'wert', onclick: tippeWert, title: 'Maß eintippen', textContent: w == null ? '– m' : zahl(w) + ' m' });
+  };
+  const kopf = (name, hinweis, rechts) => h('div', { className: 'anzeige' }, h('span', { textContent: name }, h('small', { textContent: hinweis })), rechts);
+  const inhalt = [];
+
+  if (ziel?.art === 'oeff') {
+    const o = r.oeffnungen[ziel.j];
+    inhalt.push(kopf(`${NAMEN[o.typ]} in Wand ${buchstabe(o.wand)}`, 'Feld antippen, dann messen', wertTaste()));
+    const felder = (o.typ === 'fenster' ? ['b', 'h', 'a', 'br'] : ['b', 'h', 'a']).map(feld => {
+      const wert = feld === 'a' ? lage(r, loese(r), o).ab : o[feld];
+      return h('button', {
+        className: [ziel.feld === feld ? 'aktiv' : '', o.gemessen[feld] ? '' : 'schaetz'].join(' '),
+        onclick: () => { ziel = { ...ziel, feld }; zeigen(); },
+      }, h('small', { textContent: NAMEN[feld] }), h('b', { textContent: zahl(wert) }));
+    });
+    inhalt.push(h('div', { className: 'reihe felder' }, ...felder));
+    inhalt.push(h('div', { className: 'reihe' },
+      taste('Entfernen', () => { merken(); r.oeffnungen.splice(ziel.j, 1); ziel = null; speichern(); zeigen(); }, { className: 'gefahr' }),
+      taste('Fertig', () => { waehleOffene(0); zeigen(); }, { className: 'haupt' })));
+  } else {
+    if (ziel?.art === 'wand') inhalt.push(kopf('Wand ' + buchstabe(ziel.i), 'Messen oder Wert antippen', wertTaste()));
+    else if (ziel?.art === 'hoehe') inhalt.push(kopf('Raumhöhe', 'Vom Boden zur Decke messen', wertTaste()));
+    else inhalt.push(kopf('Nichts ausgewählt', 'Wand, Tür oder Fenster antippen'));
+    inhalt.push(h('div', { className: 'reihe' },
+      taste('+ Tür', () => neueOeffnung('tuer')),
+      taste('+ Fenster', () => neueOeffnung('fenster')),
+      taste(r.h == null ? 'Raumhöhe' : `Höhe ${zahl(r.h)}`, () => { ziel = { art: 'hoehe' }; zeigen(); }),
+      taste('Raum löschen', raumLoeschen, { className: 'gefahr' })));
+  }
+  panel.replaceChildren(...inhalt);
+}
+
+function zeigeKennzahlen() {
+  const k = kennzahlen(raum());
+  const feld = (name, wert, einheit) => h('div', {}, h('small', { textContent: name }), h('b', { textContent: wert == null ? '–' : `${zahl(wert)} ${einheit}` }));
+  $('kennzahlen').replaceChildren(feld('Boden', k.boden, 'm²'), feld('Wände', k.wand, 'm²'), feld('Umfang', k.fest ? k.umfang : null, 'm'), feld('Raumluft', k.volumen, 'm³'));
+}
+
+function warnung(raumdaten) {
+  const g = loese(raumdaten);
+  if (g.ungueltig) return 'Die Maße ergeben keine mögliche Form. Bitte nachmessen.';
+  if (raumdaten.oeffnungen.some(o => g.fest && (o.b > g.laengen[o.wand] || (raumdaten.h && o.h + o.br > raumdaten.h)))) return 'Eine Tür oder ein Fenster passt nicht in die Wand.';
+  if (g.abweichung > 0.01) return `Maße passen nicht ganz zusammen (bis ${zahl(g.abweichung * 100, 1)} cm).`;
+  return '';
+}
+
+let letzteWarnung = '';
+function zeichneRaum() {
+  if (ansicht.seite === 'zeichnen') return freiblatt();
+  grundriss($('blatt'), raum(), { ...groesse(), ziel });
+}
+
+function freiblatt() {
+  const svg = $('blatt');
+  svg.setAttribute('viewBox', '0 0 10 12');
+  svg.replaceChildren();
+  ecken.forEach((e, i) => {
+    if (i) svg.append(strecke(ecken[i - 1], e, 'wand', 0.08));
+    svg.append(element('circle', { cx: e[0], cy: e[1], r: i ? 0.1 : 0.28, fill: i ? '#14211e' : '#e0302b' }));
+  });
+  $('panel').replaceChildren(h('div', { className: 'anzeige' }, h('span', { textContent: ecken.length < 3 ? 'Wände ziehen oder Ecken antippen' : 'Weiter bis zum roten Startpunkt' })));
+  $('undo').disabled = !ecken.length;
+}
+
+// ---- Seitenaufbau ----
+function zeigen() {
+  if (['raeume', 'neu', 'zeichnen', 'raum'].includes(ansicht.seite) && !projekt()) ansicht.seite = 'projekte';
+  if (ansicht.seite === 'raum' && !raum()) ansicht.seite = 'raeume';
+  const s = ansicht.seite, editor = s === 'raum' || s === 'zeichnen';
+  $('zurueck').hidden = s === 'projekte';
+  $('titel').textContent = { projekte: 'Aufmaß', raeume: projekt()?.name, neu: 'Neuer Raum', zeichnen: 'Raum zeichnen', raum: raum()?.name }[s];
+  $('liste').hidden = editor;
+  $('editor').hidden = !editor;
+  $('kennzahlen').hidden = s !== 'raum';
+  if (editor) $('aktion').replaceChildren();
+  if (s === 'projekte') zeigeProjekte();
+  else if (s === 'raeume') zeigeRaeume();
+  else if (s === 'neu') zeigeVorlagen();
+  else if (s === 'zeichnen') freiblatt();
+  else {
+    zeigeKennzahlen();
+    zeigePanel();
+    zeichneRaum();
+    $('undo').disabled = !verlauf.length;
+    const w = warnung(raum());
+    if (w && w !== letzteWarnung) toast(w);
+    letzteWarnung = w;
+  }
+}
+new ResizeObserver(() => { if (ansicht.seite === 'raum' && raum()) zeichneRaum(); }).observe($('flaeche'));
+
+// ---- Aktionen ----
+async function neuesProjekt() {
+  const name = await frage('Neues Projekt', { wert: 'Projekt ' + (daten.projekte.length + 1) });
+  if (!name) return;
+  merken();
+  daten.projekte.push({ name, raeume: [] });
+  speichern();
+  gehe('raeume', { p: daten.projekte.length - 1 });
+}
+
+async function projektLoeschen() {
+  if (!await frage(`„${projekt().name}“ löschen?`, { text: 'Das Projekt und alle Räume darin werden gelöscht.', ja: 'Löschen' })) return;
+  daten.projekte.splice(ansicht.p, 1);
+  verlauf = [];
+  speichern();
+  history.back();
+}
+
+async function raumLoeschen() {
+  if (!await frage(`„${raum().name}“ löschen?`, { ja: 'Löschen' })) return;
+  projekt().raeume.splice(ansicht.r, 1);
+  verlauf = [];
+  speichern();
+  history.back();
+}
+
+function raumAnlegen(punkte) {
+  merken();
+  projekt().raeume.push(anpassen({ name: 'Raum ' + (projekt().raeume.length + 1), punkte, masse: punkte.map(() => null) }));
+  speichern();
+  ecken = [];
+  gehe('raum', { r: projekt().raeume.length - 1 }, true);
+}
+
+$('zurueck').onclick = () => history.back();
+$('titel').onclick = async () => {
+  const was = ansicht.seite === 'raum' ? raum() : ansicht.seite === 'raeume' ? projekt() : null;
+  if (!was) return;
+  const name = await frage('Umbenennen', { wert: was.name });
+  if (!name) return;
+  merken();
+  was.name = name;
+  speichern();
+  zeigen();
+};
+$('undo').onclick = () => {
+  if (ansicht.seite === 'zeichnen') { ecken.pop(); return freiblatt(); }
+  if (!verlauf.length) return;
+  daten = JSON.parse(verlauf.pop());
+  speichern();
+  if (raum()) waehleOffene(0);
+  zeigen();
+};
+
+// ---- Zeichnen mit Stift oder Finger ----
+function eckeSetzen(x, y, toleranz = 0.18) {
+  if (ecken.length >= 3 && Math.hypot(x - ecken[0][0], y - ecken[0][1]) < 0.7) return schliessen();
+  const p = [Math.round(x * 4) / 4, Math.round(y * 4) / 4];
+  const v = ecken[ecken.length - 1];
+  if (v) {
+    const dx = Math.abs(p[0] - v[0]), dy = Math.abs(p[1] - v[1]);
+    if (dy < dx * toleranz) p[1] = v[1];
+    else if (dx < dy * toleranz) p[0] = v[0];
+    if (p[0] === v[0] && p[1] === v[1]) return;
+  }
+  ecken.push(p);
+}
+
+function schliessen() {
+  // Schlusswand gerade ziehen
+  const a = ecken[0], z = ecken[ecken.length - 1];
+  if (Math.abs(z[0] - a[0]) <= 0.5) z[0] = a[0];
+  if (Math.abs(z[1] - a[1]) <= 0.5) z[1] = a[1];
+  // Ecken ohne echten Knick entfernen
+  for (let i = ecken.length - 1; i >= 0 && ecken.length > 3; i--) {
+    const v = ecken[(i + ecken.length - 1) % ecken.length], e = ecken[i], n = ecken[(i + 1) % ecken.length];
+    const knick = Math.atan2(n[1] - e[1], n[0] - e[0]) - Math.atan2(e[1] - v[1], e[0] - v[0]);
+    if (Math.abs(Math.sin(knick)) < 0.17 && Math.cos(knick) > 0) ecken.splice(i, 1);
+  }
+  raumAnlegen(ecken);
+}
+
+// Freihandstrich auf seine Eckpunkte reduzieren (Douglas-Peucker)
+function vereinfache(punkte, genauigkeit) {
+  const a = punkte[0], b = punkte[punkte.length - 1];
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+  let weitester = 0, weite = 0;
+  punkte.forEach((p, i) => {
+    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+    const d = Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+    if (d > weite) { weite = d; weitester = i; }
+  });
+  if (weite <= genauigkeit) return [a, b];
+  return [...vereinfache(punkte.slice(0, weitester + 1), genauigkeit).slice(0, -1),
+          ...vereinfache(punkte.slice(weitester), genauigkeit)];
+}
+
+function strichUebernehmen(spur) {
+  let punkte = vereinfache(spur, 0.35);
+  const nah = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1;
+  if (ecken.length) {
+    const letzte = ecken[ecken.length - 1];
+    if (!nah(punkte[0], letzte)) punkte.reverse();
+    if (!nah(punkte[0], letzte)) return toast('Bitte am letzten Punkt weiterzeichnen.');
+    punkte = punkte.slice(1);
+  }
+  for (const p of punkte) {
+    eckeSetzen(p[0], p[1], 0.27);
+    if (ansicht.seite !== 'zeichnen') break;   // Raum ist geschlossen
+  }
+}
+
+// ---- Berührung auf dem Blatt ----
+function blattPunkt(e) {
+  const q = new DOMPoint(e.clientX, e.clientY).matrixTransform($('blatt').getScreenCTM().inverse());
+  return [q.x, q.y];
+}
+
+function abstandZu(q, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy);
+}
+
+// Zuerst Türen und Fenster, dann Wände; Reichweite in Bildpunkten
+function treffer(q) {
+  const r = raum(), g = loese(r), px = 1 / $('blatt').getScreenCTM().a;
+  const naechste = (strecken, reichweite) => {
+    let index = -1, weite = reichweite * px;
+    strecken.forEach(([a, b], i) => { const d = abstandZu(q, a, b); if (d < weite) { weite = d; index = i; } });
+    return index;
+  };
+  const j = naechste(r.oeffnungen.map(o => { const l = lage(r, g, o); return [l.von, l.bis]; }), 22);
+  if (j >= 0) return { art: 'oeff', j, feld: 'b' };
+  const i = naechste(g.punkte.map((a, i) => [a, g.punkte[(i + 1) % g.punkte.length]]), 34);
+  return i >= 0 ? { art: 'wand', i } : null;
+}
+
+let spur = null, stiftBenutzt = false;
+$('blatt').addEventListener('pointerdown', e => {
+  if (e.pointerType === 'pen') stiftBenutzt = true;
+  // Wer mit Stift zeichnet, legt oft die Hand auf: Berührungen dann ignorieren
+  if (!e.isPrimary || (ansicht.seite === 'zeichnen' && e.pointerType === 'touch' && stiftBenutzt)) return;
+  $('blatt').setPointerCapture(e.pointerId);
+  const q = blattPunkt(e);
+  spur = { id: e.pointerId, x: e.clientX, y: e.clientY, punkte: [q], schieben: null, bewegt: false };
+  if (ansicht.seite !== 'raum') return;
+  const t = treffer(q);
+  if (t?.art === 'oeff') {
+    const r = raum(), l = lage(r, loese(r), r.oeffnungen[t.j]);
+    spur.schieben = { j: t.j, ab: l.ab, ux: l.ux, uy: l.uy, vorher: JSON.stringify(daten) };
+  }
+});
+$('blatt').addEventListener('pointermove', e => {
+  if (!spur || e.pointerId !== spur.id) return;
+  const q = blattPunkt(e);
+  spur.punkte.push(q);
+  if (Math.hypot(e.clientX - spur.x, e.clientY - spur.y) > 10) spur.bewegt = true;
+  if (ansicht.seite === 'zeichnen') {
+    let vorschau = $('vorschau');
+    if (!vorschau) $('blatt').append(vorschau = element('polyline', { id: 'vorschau', fill: 'none', stroke: '#e0302b', 'stroke-width': 0.08 }));
+    vorschau.setAttribute('points', spur.punkte.join(' '));
+  } else if (spur.schieben && spur.bewegt) {
+    // Tür oder Fenster entlang der Wand verschieben
+    const s = spur.schieben, o = raum().oeffnungen[s.j], start = spur.punkte[0];
+    o.a = Math.max(0, s.ab + (q[0] - start[0]) * s.ux + (q[1] - start[1]) * s.uy);
+    o.a = Math.round(lage(raum(), loese(raum()), o).ab * 100) / 100;
+    o.gemessen.a = false;
+    ziel = { art: 'oeff', j: s.j, feld: 'a' };
+    zeichneRaum();
+    zeigePanel();
+  }
+});
+$('blatt').addEventListener('pointerup', e => {
+  if (!spur || e.pointerId !== spur.id) return;
+  const { punkte, schieben, bewegt } = spur, start = punkte[0];
+  spur = null;
+  if (ansicht.seite === 'zeichnen') {
+    $('vorschau')?.remove();
+    if (bewegt) strichUebernehmen([...punkte, blattPunkt(e)]);
+    else eckeSetzen(start[0], start[1]);
+    if (ansicht.seite === 'zeichnen') freiblatt();
+  } else if (bewegt && schieben) {
+    verlauf.push(schieben.vorher);
+    speichern();
+    zeigen();
+  } else if (!bewegt) {
+    ziel = treffer(start);
+    zeigen();
+  }
+});
+$('blatt').addEventListener('pointercancel', () => { spur = null; $('vorschau')?.remove(); });
+
+// ---- PDF: Druckansicht, in Chrome "Als PDF speichern" ----
+function tabelle(kopf, zeilen) {
+  const zeile = (werte, zelle) => h('tr', {}, ...werte.map(w => h(zelle, { textContent: w })));
+  return h('table', {}, zeile(kopf, 'th'), ...zeilen.map(z => zeile(z, 'td')));
+}
+
+function druckAufbauen() {
+  const p = projekt();
+  if (!p) return;
+  const datum = new Date().toLocaleDateString('de-DE');
+  const wert = (x, einheit) => x == null ? '–' : `${zahl(x)} ${einheit}`;
+  const seite = (titel, unter, ...inhalt) => h('section', {}, h('h1', { textContent: titel }), h('p', { textContent: unter }), ...inhalt);
+  const seiten = p.raeume.map(r => {
+    const k = kennzahlen(r), svg = element('svg', {});
+    grundriss(svg, r, { breite: 560, hoehe: 400 });
+    const waende = r.masse.map((m, i) => ['Wand ' + buchstabe(i), m != null ? zahl(m, 3) + ' m' : k.fest ? zahl(k.laengen[i], 3) + ' m' : '–', m != null ? 'gemessen' : k.fest ? 'berechnet' : 'offen']);
+    const oeffnungen = r.oeffnungen.map(o => {
+      const m = feld => zahl(o[feld]) + (o.gemessen[feld] ? '' : ' *');
+      return [`${NAMEN[o.typ]} in ${buchstabe(o.wand)}`, m('b'), m('h'), o.typ === 'fenster' ? m('br') : '–', zahl(lage(r, k, o).ab) + (o.gemessen.a ? '' : ' *')];
+    });
+    return seite(r.name, `${p.name}, ${datum}`, svg,
+      tabelle(['Bodenfläche', 'Wandfläche', 'Umfang', 'Raumhöhe', 'Raumvolumen'], [[wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(k.fest ? k.umfang : null, 'm'), wert(r.h, 'm'), wert(k.volumen, 'm³')]]),
+      tabelle(['Wand', 'Länge', 'Herkunft'], waende),
+      oeffnungen.length ? tabelle(['Öffnung', 'Breite (m)', 'Höhe (m)', 'Brüstung (m)', 'Abstand links (m)'], oeffnungen) : null,
+      h('p', { textContent: ['Winkel wie gezeichnet, nicht gemessen.', oeffnungen.length ? '* Standard- oder geschätzter Wert, nicht gemessen. Türen und Fenster sind von der Wandfläche abgezogen.' : '', warnung(r)].join(' ') }));
+  });
+  if (p.raeume.length > 1) {
+    seiten.unshift(seite(p.name, `Übersicht, ${datum}`, tabelle(['Raum', 'Bodenfläche', 'Wandfläche', 'Raumhöhe'], [
+      ...p.raeume.map(r => { const k = kennzahlen(r); return [r.name, wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(r.h, 'm')]; }),
+      ['Summe der vermessenen Räume', wert(summe(p.raeume, 'boden'), 'm²'), wert(summe(p.raeume, 'wand'), 'm²'), ''],
+    ])));
+  }
+  $('druck').replaceChildren(...seiten);
+}
+addEventListener('beforeprint', druckAufbauen);
+function pdf() {
+  druckAufbauen();
+  document.title = 'Aufmaß ' + projekt().name;   // Vorschlag für den Dateinamen
+  addEventListener('afterprint', () => { document.title = 'Aufmaß'; }, { once: true });
+  print();
+}
+
+// ---- Start ----
+$('verbinden').onclick = () => verbinden(false);
+$('alle').onclick = () => { $('hilfe').close(); verbinden(true); };
+$('kopieren').onclick = () => navigator.clipboard.writeText($('log').textContent);
+history.replaceState(ansicht, '');
+zeigen();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

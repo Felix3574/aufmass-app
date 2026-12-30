@@ -1,0 +1,134 @@
+// Geometrie und Zeichnen der Grundrisse
+'use strict';
+
+const zahl = (x, n = 2) => x.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n });
+const buchstabe = i => String.fromCharCode(65 + i % 26) + (i >= 26 ? Math.floor(i / 26) : '');
+const umlauf = p => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+
+// Die Winkel bleiben wie gezeichnet. Gemessene Wände bekommen ihr Maß, die übrigen
+// Längen werden so angepasst, dass sich der Raum wieder schließt.
+function loese(raum) {
+  const p = raum.punkte, n = p.length;
+  const kanten = p.map((a, i) => {
+    const b = p[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return { l, ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, m: raum.masse[i] };
+  });
+  const gemessen = kanten.filter(k => k.m != null);
+  const massstab = gemessen.length ? gemessen.reduce((s, k) => s + k.m / k.l, 0) / gemessen.length : 1;
+  let sxx = 0, sxy = 0, syy = 0, rx = 0, ry = 0;
+  for (const k of kanten) {
+    k.ziel = k.m ?? k.l * massstab;
+    k.g = k.m != null ? 1e-6 : 1;   // Nachgiebigkeit: gemessene Wände geben kaum nach
+    sxx += k.g * k.ux * k.ux; sxy += k.g * k.ux * k.uy; syy += k.g * k.uy * k.uy;
+    rx += k.ziel * k.ux; ry += k.ziel * k.uy;
+  }
+  const det = sxx * syy - sxy * sxy;
+  const lx = (syy * rx - sxy * ry) / det, ly = (sxx * ry - sxy * rx) / det;
+  let x = 0, y = 0, abweichung = 0, ungueltig = false;
+  const punkte = [], laengen = [];
+  for (const k of kanten) {
+    punkte.push([x, y]);
+    const L = k.ziel - k.g * (k.ux * lx + k.uy * ly);
+    if (L <= 0) ungueltig = true;
+    if (k.m != null) abweichung = Math.max(abweichung, Math.abs(L - k.m));
+    laengen.push(L);
+    x += L * k.ux; y += L * k.uy;
+  }
+  // Sind alle Längen durch die Messungen festgelegt?
+  const offen = kanten.filter(k => k.m == null);
+  const fest = offen.length < 2 ||
+    (offen.length === 2 && Math.abs(offen[0].ux * offen[1].uy - offen[0].uy * offen[1].ux) > 0.01);
+  const flaeche = Math.abs(umlauf(punkte)) / 2;
+  const umfang = laengen.reduce((s, l) => s + l, 0);
+  return { punkte, laengen, flaeche, umfang, abweichung, ungueltig, fest };
+}
+
+function kennzahlen(raum) {
+  const g = loese(raum), ok = g.fest && !g.ungueltig;
+  const abzug = raum.oeffnungen.reduce((s, o) => s + o.b * o.h, 0);
+  return {
+    ...g,
+    boden: ok ? g.flaeche : null,
+    wand: ok && raum.h ? Math.max(0, g.umfang * raum.h - abzug) : null,
+    volumen: ok && raum.h ? g.flaeche * raum.h : null,
+  };
+}
+
+// Lage einer Öffnung auf ihrer Wand (Meter)
+function lage(raum, g, o) {
+  const a = g.punkte[o.wand], b = g.punkte[(o.wand + 1) % g.punkte.length];
+  const L = g.laengen[o.wand], ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+  const breite = Math.min(o.b, L);
+  const ab = Math.max(0, Math.min(L - breite, o.a ?? (L - breite) / 2));
+  const von = [a[0] + ux * ab, a[1] + uy * ab];
+  return { von, bis: [von[0] + ux * breite, von[1] + uy * breite], ux, uy, breite, ab };
+}
+
+function element(name, attribute, text) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const [k, v] of Object.entries(attribute)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+const strecke = (a, b, klasse, dicke) => element('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: klasse, 'stroke-width': dicke });
+
+// Zeichnet den Grundriss in ein Feld von breite × hoehe Bildpunkten.
+// u = Meter je Bildpunkt, damit Schrift und Linien immer gleich groß erscheinen.
+function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {
+  const g = loese(raum);
+  const xs = g.punkte.map(p => p[0]), ys = g.punkte.map(p => p[1]);
+  const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+  const rand = klein ? 4 : 48;
+  const u = Math.max(bw / (breite - 2 * rand), bh / (hoehe - 2 * rand));
+  const mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2;
+  svg.setAttribute('viewBox', [mx - breite * u / 2, my - hoehe * u / 2, breite * u, hoehe * u].join(' '));
+  svg.replaceChildren(element('polygon', { points: g.punkte.join(' '), class: 'boden' }));
+  const sinn = Math.sign(umlauf(g.punkte)) || 1;
+
+  g.punkte.forEach((a, i) => {
+    const b = g.punkte[(i + 1) % g.punkte.length];
+    const gewaehlt = ziel?.art === 'wand' && ziel.i === i;
+    svg.append(strecke(a, b, gewaehlt ? 'wand wahl' : 'wand', (klein ? 2.5 : gewaehlt ? 8 : 5) * u));
+    if (klein) return;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = (b[1] - a[1]) / l * sinn, ny = -(b[0] - a[0]) / l * sinn;   // nach außen
+    const versetzt = (p, d) => [p[0] + nx * d * u, p[1] + ny * d * u];
+    let winkel = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+    if (winkel >= 90) winkel -= 180;
+    if (winkel < -90) winkel += 180;
+    const beschrifte = ([x, y], text, klasse, px) => svg.append(element('text', { x, y, class: klasse, 'font-size': px * u, transform: `rotate(${winkel} ${x} ${y})` }, text));
+    const mitte = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    // Maßlinie außen mit Endstrichen; an Innenecken kürzen, damit sich nichts kreuzt
+    const n = g.punkte.length;
+    const innenecke = k => {
+      const v = g.punkte[(k + n - 1) % n], e = g.punkte[k], w = g.punkte[(k + 1) % n];
+      return ((e[0] - v[0]) * (w[1] - e[1]) - (e[1] - v[1]) * (w[0] - e[0])) * sinn < -1e-9;
+    };
+    const vorne = innenecke(i) ? 14 : 0, hinten = innenecke((i + 1) % n) ? 14 : 0;
+    const laengs = (p, d) => [p[0] + (b[0] - a[0]) / l * d * u, p[1] + (b[1] - a[1]) / l * d * u];
+    const von = laengs(a, vorne), bis = laengs(b, -hinten);
+    svg.append(strecke(versetzt(von, 14), versetzt(bis, 14), 'mass', u));
+    for (const p of [von, bis]) svg.append(strecke(versetzt(p, 9), versetzt(p, 19), 'mass', u));
+    const gemessen = raum.masse[i] != null;
+    const text = gemessen ? zahl(raum.masse[i]) + ' m' : g.fest ? `(${zahl(g.laengen[i])})` : '?';
+    beschrifte(versetzt(laengs(mitte, vorne - hinten), 27), text, (gemessen ? '' : 'grau') + (gewaehlt ? ' wahl' : ''), 14);
+    beschrifte(versetzt(mitte, -13), buchstabe(i), gewaehlt ? 'wahl' : 'grau', 11);
+  });
+
+  raum.oeffnungen.forEach((o, j) => {
+    const { von, bis, ux, uy, breite: w } = lage(raum, g, o);
+    const gewaehlt = ziel?.art === 'oeff' && ziel.j === j ? ' wahl' : '';
+    const ix = -uy * sinn, iy = ux * sinn;   // nach innen
+    svg.append(strecke(von, bis, 'luecke', (klein ? 3 : 9) * u));
+    if (o.typ === 'fenster') {
+      for (const d of klein ? [0] : [-3, 3]) {
+        svg.append(strecke([von[0] + ix * d * u, von[1] + iy * d * u], [bis[0] + ix * d * u, bis[1] + iy * d * u], 'fenster' + gewaehlt, (gewaehlt ? 3 : 1.5) * u));
+      }
+    } else {
+      const auf = [von[0] + ix * w, von[1] + iy * w];
+      svg.append(element('path', { d: `M${von} L${auf} A${w} ${w} 0 0 ${sinn > 0 ? 0 : 1} ${bis}`, class: 'tuer' + gewaehlt, 'stroke-width': (gewaehlt ? 3 : 1.5) * u }));
+    }
+  });
+  return { g, u };
+}

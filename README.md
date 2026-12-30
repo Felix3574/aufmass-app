@@ -1,7 +1,7 @@
 # aufmass-app
 
 Web-App, die Messwerte von einem Bosch-Laser-Entfernungsmesser per Bluetooth empfängt.
-Stand: Projekte mit Räumen (Vorlagen oder selbst gezeichnet), Messwerte passen den Grundriss an, PDF-Export über die Druckfunktion.
+Stand: Projekte und Räume, Grundriss passt sich den Messwerten an, Türen, Fenster, Raumhöhe, Wandflächen, PDF-Export. Lässt sich in Chrome als App installieren.
 
 ## Ausprobieren
 
