@@ -41,6 +41,21 @@
     </menu>
   </form>
 </dialog>
+<dialog id="auswahl">
+  <form method="dialog">
+    <h2>PDF erstellen</h2>
+    <div id="auswahlraeume"></div>
+    <fieldset>
+      <legend>Inhalt</legend>
+      <label><input type="checkbox" id="mitTabellen" checked> Maßtabellen</label>
+      <label><input type="checkbox" id="mitNotizen" checked> Notizen und Markierungen</label>
+    </fieldset>
+    <menu>
+      <button value="nein">Abbrechen</button>
+      <button value="ja" class="haupt" id="erstellen">PDF speichern</button>
+    </menu>
+  </form>
+</dialog>
 <dialog id="hilfe">
   <form method="dialog">
     <h2>Verbindungsprobleme</h2>

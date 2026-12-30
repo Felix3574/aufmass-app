@@ -74,6 +74,13 @@ dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }
 dialog input { width: 100%; min-height: 48px; border: 1px solid var(--kante); border-radius: 10px; padding: 0 12px; font-size: 1.3rem; }
 dialog textarea { width: 100%; border: 1px solid var(--kante); border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; }
 dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; margin: 16px 0 0; }
+#auswahlraeume { max-height: 40dvh; overflow: auto; }
+#auswahl label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+#auswahl label.projekt { font-weight: 600; }
+#auswahl label.raum { padding-left: 28px; }
+#auswahl input { width: 22px; height: 22px; flex: none; accent-color: var(--haupt); }
+#auswahl fieldset { border: 0; border-top: 1px solid var(--kante); margin: 10px 0 0; padding: 6px 0 0; }
+#auswahl legend { color: var(--leise); font-size: .85rem; padding: 0; }
 #hilfe button[type=button] { width: 100%; margin-bottom: 8px; }
 pre { max-height: 30dvh; overflow: auto; font-size: .7rem; white-space: pre-wrap; word-break: break-all; }
 

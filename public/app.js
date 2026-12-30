@@ -130,7 +130,9 @@ function zeigeProjekte() {
   });
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Projekt. Lege eins an, zum Beispiel für eine Wohnung oder Baustelle.' }));
   $('liste').replaceChildren(...liste, h('button', { className: 'link', textContent: 'Verbindungsprobleme?', onclick: () => $('hilfe').showModal() }));
-  $('aktion').replaceChildren(h('button', { className: 'haupt', textContent: 'Neues Projekt', onclick: neuesProjekt }));
+  $('aktion').replaceChildren(
+    h('button', { textContent: 'Als PDF speichern', onclick: () => pdfAuswahl(daten.projekte), disabled: !daten.projekte.some(p => p.raeume.length) }),
+    h('button', { className: 'haupt', textContent: 'Neues Projekt', onclick: neuesProjekt }));
 }
 
 function zeigeRaeume() {
@@ -142,7 +144,7 @@ function zeigeRaeume() {
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Raum in diesem Projekt.' }));
   $('liste').replaceChildren(...liste, h('button', { className: 'link', textContent: 'Projekt löschen', onclick: projektLoeschen }));
   $('aktion').replaceChildren(
-    h('button', { textContent: 'Als PDF speichern', onclick: pdfLaden, disabled: !projekt().raeume.length }),
+    h('button', { textContent: 'Als PDF speichern', onclick: () => pdfAuswahl([projekt()]), disabled: !projekt().raeume.length }),
     h('button', { className: 'haupt', textContent: 'Raum hinzufügen', onclick: () => gehe('neu') }));
 }
 
@@ -584,46 +586,93 @@ $('blatt').addEventListener('pointerup', e => {
 $('blatt').addEventListener('pointercancel', () => { spur = null; $('vorschau')?.remove(); });
 
 // ---- PDF ----
-function pdfAufbauen(p) {
+// auswahl: [{ p: Projekt, raeume: [...] }]
+function pdfAufbauen(auswahl, { tabellen, notizen }) {
   const datum = new Date().toLocaleDateString('de-DE');
   const wert = (x, einheit) => x == null ? '–' : `${zahl(x)} ${einheit}`;
   const pdf = neuesPdf();
-  if (p.raeume.length > 1) {
-    pdf.seite(p.name, `Übersicht, ${datum}`);
-    pdf.tabelle(['Raum', 'Bodenfläche', 'Wandfläche', 'Raumhöhe'], [
-      ...p.raeume.map(r => { const k = kennzahlen(r); return [r.name, wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(r.h, 'm')]; }),
-      ['Summe der vermessenen Räume', wert(summe(p.raeume, 'boden'), 'm²'), wert(summe(p.raeume, 'wand'), 'm²'), ''],
-    ], [2, 1, 1, 1]);
-  }
-  for (const r of p.raeume) {
-    const k = kennzahlen(r), svg = element('svg', {});
-    grundriss(svg, r, { breite: 560, hoehe: 400 });
-    pdf.seite(r.name, `${p.name}, ${datum}`);
-    pdf.plan(svg, 560 / 400, 140);
-    pdf.tabelle(['Bodenfläche', 'Wandfläche', 'Umfang', 'Raumhöhe', 'Raumvolumen'],
-      [[wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(k.fest ? k.umfang : null, 'm'), wert(r.h, 'm'), wert(k.volumen, 'm³')]], [1, 1, 1, 1, 1]);
-    pdf.tabelle(['Wand', 'Länge', 'Herkunft', 'Notiz'], r.masse.map((m, i) => [buchstabe(i),
-      m != null ? zahl(m, 3) + ' m' : k.fest ? zahl(k.laengen[i], 3) + ' m' : '–',
-      m != null ? 'gemessen' : k.fest ? 'berechnet' : 'offen', r.wandnotizen[i] ?? '']), [1, 2, 2, 7]);
-    if (r.oeffnungen.length) {
-      pdf.tabelle(['Öffnung', 'Breite (m)', 'Höhe (m)', 'Brüstung (m)', 'Abstand links (m)'], r.oeffnungen.map(o => {
-        const m = feld => zahl(o[feld]) + (o.gemessen[feld] ? '' : ' *');
-        return [`${NAMEN[o.typ]} in ${buchstabe(o.wand)}`, m('b'), m('h'), o.typ === 'fenster' ? m('br') : '–', zahl(lage(r, k, o).ab) + (o.gemessen.a ? '' : ' *')];
-      }), [3, 2, 2, 2, 3]);
+  for (const { p, raeume } of auswahl) {
+    if (raeume.length > 1) {
+      pdf.seite(p.name, `Übersicht, ${datum}`);
+      pdf.tabelle(['Raum', 'Bodenfläche', 'Wandfläche', 'Raumhöhe'], [
+        ...raeume.map(r => { const k = kennzahlen(r); return [r.name, wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(r.h, 'm')]; }),
+        ['Summe der vermessenen Räume', wert(summe(raeume, 'boden'), 'm²'), wert(summe(raeume, 'wand'), 'm²'), ''],
+      ], [2, 1, 1, 1]);
     }
-    if (r.marken.length) pdf.tabelle(['Markierung', 'Notiz'], r.marken.map((m, i) => [i + 1, m.text]), [1, 5]);
-    if (r.notiz) pdf.tabelle(['Notiz zum Raum'], [[r.notiz]], [1]);
-    pdf.text(['Winkel wie gezeichnet, nicht gemessen.', r.oeffnungen.length ? '* Standard- oder geschätzter Wert, nicht gemessen. Türen und Fenster sind von der Wandfläche abgezogen.' : '', warnung(r)].join(' '));
+    for (const r of raeume) {
+      const k = kennzahlen(r), svg = element('svg', {});
+      grundriss(svg, notizen ? r : { ...r, marken: [], wandnotizen: [] }, { breite: 560, hoehe: 400 });
+      pdf.seite(r.name, `${p.name}, ${datum}`);
+      pdf.plan(svg, 560 / 400, 140);
+      pdf.tabelle(['Bodenfläche', 'Wandfläche', 'Umfang', 'Raumhöhe', 'Raumvolumen'],
+        [[wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(k.fest ? k.umfang : null, 'm'), wert(r.h, 'm'), wert(k.volumen, 'm³')]], [1, 1, 1, 1, 1]);
+      if (tabellen) {
+        pdf.tabelle(['Wand', 'Länge', 'Herkunft'], r.masse.map((m, i) => [buchstabe(i),
+          m != null ? zahl(m, 3) + ' m' : k.fest ? zahl(k.laengen[i], 3) + ' m' : '–',
+          m != null ? 'gemessen' : k.fest ? 'berechnet' : 'offen']), [1, 2, 2]);
+        if (r.oeffnungen.length) {
+          pdf.tabelle(['Öffnung', 'Breite (m)', 'Höhe (m)', 'Brüstung (m)', 'Abstand links (m)'], r.oeffnungen.map(o => {
+            const m = feld => zahl(o[feld]) + (o.gemessen[feld] ? '' : ' *');
+            return [`${NAMEN[o.typ]} in ${buchstabe(o.wand)}`, m('b'), m('h'), o.typ === 'fenster' ? m('br') : '–', zahl(lage(r, k, o).ab) + (o.gemessen.a ? '' : ' *')];
+          }), [3, 2, 2, 2, 3]);
+        }
+      }
+      if (notizen) {
+        const zeilen = [
+          ...(r.notiz ? [['Raum', r.notiz]] : []),
+          ...r.masse.flatMap((_, i) => r.wandnotizen[i] ? [['Wand ' + buchstabe(i), r.wandnotizen[i]]] : []),
+          ...r.marken.map((m, i) => ['Markierung ' + (i + 1), m.text]),
+        ];
+        if (zeilen.length) pdf.tabelle(['Zu', 'Notiz'], zeilen, [1, 5]);
+      }
+      pdf.text(['Winkel wie gezeichnet, nicht gemessen.',
+        r.oeffnungen.length ? 'Türen und Fenster sind von der Wandfläche abgezogen.' : '',
+        r.oeffnungen.length && tabellen ? '* Standard- oder geschätzter Wert, nicht gemessen.' : '',
+        r.oeffnungen.some(o => !o.gemessen.b || !o.gemessen.h) && !tabellen ? 'Dabei wurden auch Standardmaße verwendet.' : '',
+        warnung(r)].filter(Boolean).join(' '));
+    }
   }
   return pdf.doc;
 }
 
-function pdfLaden() {
+// Kästchen je Projekt und Raum; das Projekt-Kästchen schaltet alle seine Räume
+function pdfAuswahl(projekte) {
+  const kasten = (text, klasse) => {
+    const box = h('input', { type: 'checkbox', checked: true });
+    return { box, zeile: h('label', { className: klasse }, box, ' ' + text) };
+  };
+  const gruppen = projekte.filter(p => p.raeume.length).map(p => {
+    const kopf = kasten(p.name, 'projekt'), raeume = p.raeume.map(r => kasten(r.name, 'raum'));
+    const pruefen = () => {
+      const n = raeume.filter(r => r.box.checked).length;
+      kopf.box.checked = n === raeume.length;
+      kopf.box.indeterminate = n > 0 && n < raeume.length;
+      $('erstellen').disabled = !$('auswahlraeume').querySelector('.raum input:checked');
+    };
+    kopf.box.onchange = () => { raeume.forEach(r => { r.box.checked = kopf.box.checked; }); pruefen(); };
+    raeume.forEach(r => { r.box.onchange = pruefen; });
+    return { p, kopf, raeume };
+  });
+  $('auswahlraeume').replaceChildren(...gruppen.flatMap(g => [g.kopf.zeile, ...g.raeume.map(r => r.zeile)]));
+  $('erstellen').disabled = false;
+  const d = $('auswahl');
+  d.returnValue = '';
+  d.showModal();
+  d.addEventListener('close', () => {
+    if (d.returnValue !== 'ja') return;
+    const auswahl = gruppen.map(g => ({ p: g.p, raeume: g.p.raeume.filter((_, i) => g.raeume[i].box.checked) })).filter(a => a.raeume.length);
+    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked });
+  }, { once: true });
+}
+
+function pdfLaden(auswahl, inhalt) {
+  const { p, raeume } = auswahl[0];
+  const titel = auswahl.length > 1 ? 'Projekte' : raeume.length === 1 && p.raeume.length > 1 ? `${p.name} ${raeume[0].name}` : p.name;
   // Umlaute umschreiben, sonst geht der Dateiname beim Herunterladen verloren
-  const sauber = projekt().name.replace(/[äöüÄÖÜß]/g, c => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' })[c])
+  const sauber = titel.replace(/[äöüÄÖÜß]/g, c => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' })[c])
     .replace(/[^A-Za-z0-9 _-]/g, '-');
   const name = `Aufmass ${sauber} ${new Date().toISOString().slice(0, 10)}.pdf`;
-  pdfAufbauen(projekt()).save(name);
+  pdfAufbauen(auswahl, inhalt).save(name);
   toast(`„${name}“ liegt in deinen Downloads.`);
 }
 
