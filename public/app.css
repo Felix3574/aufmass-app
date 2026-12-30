@@ -49,7 +49,9 @@ footer button { flex: 1; min-height: 52px; }
 #kennzahlen b { font-size: .95rem; white-space: nowrap; }
 #flaeche { flex: 1; min-height: 0; position: relative; background: var(--weiss) radial-gradient(circle, #c8d0da 1px, transparent 1.2px) 0 0 / 20px 20px; }
 #blatt { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
-#undo { position: absolute; right: 8px; bottom: 8px; font-size: .85rem; min-height: 38px; }
+#undo, #entfernen { position: absolute; bottom: 8px; font-size: .85rem; min-height: 38px; }
+#undo { right: 8px; }
+#entfernen { left: 8px; color: var(--laser); }
 
 #panel { background: var(--weiss); border-top: 1px solid var(--kante); border-radius: 18px 18px 0 0; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -4px 18px rgb(23 32 43 / .08); }
 .reihe { display: flex; gap: 8px; margin-top: 8px; }
@@ -70,6 +72,7 @@ dialog { border: 0; border-radius: 18px; padding: 20px; width: min(22rem, 92vw);
 dialog::backdrop { background: rgb(23 32 43 / .45); }
 dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }
 dialog input { width: 100%; min-height: 48px; border: 1px solid var(--kante); border-radius: 10px; padding: 0 12px; font-size: 1.3rem; }
+dialog textarea { width: 100%; border: 1px solid var(--kante); border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; }
 dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; margin: 16px 0 0; }
 #hilfe button[type=button] { width: 100%; margin-bottom: 8px; }
 pre { max-height: 30dvh; overflow: auto; font-size: .7rem; white-space: pre-wrap; word-break: break-all; }
@@ -86,18 +89,6 @@ pre { max-height: 30dvh; overflow: auto; font-size: .7rem; white-space: pre-wrap
 svg text { fill: var(--tinte); text-anchor: middle; dominant-baseline: central; font-weight: 600; }
 svg text.grau { fill: #7f8b99; font-weight: 400; }
 svg text.wahl { fill: var(--laser); }
-
-#druck { display: none; }
-@media print {
-  @page { size: A4; margin: 14mm; }
-  body { background: #fff; font-size: 10pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  #app, dialog { display: none; }
-  #druck { display: block; }
-  #druck section { break-after: page; }
-  #druck section:last-child { break-after: auto; }
-  #druck h1 { font-size: 17pt; margin: 0; color: var(--haupt); }
-  #druck h1 + p { margin: 0 0 5mm; color: var(--leise); border-bottom: 2px solid var(--haupt); padding-bottom: 3mm; }
-  #druck svg { width: 100%; height: auto; max-height: 115mm; }
-  #druck table { border-collapse: collapse; width: 100%; margin-top: 5mm; break-inside: avoid; }
-  #druck td, #druck th { border-bottom: 1px solid var(--kante); padding: 1.4mm 2mm; text-align: left; }
-}
+.nadel { fill: var(--laser); }
+svg text.nadel { fill: #fff; }
+.notiz { margin: 8px 0 0; padding: 8px 10px; background: var(--grund); border-radius: 8px; font-size: .9rem; white-space: pre-wrap; max-height: 5.5em; overflow: auto; }

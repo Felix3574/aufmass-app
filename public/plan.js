@@ -64,6 +64,13 @@ function lage(raum, g, o) {
   return { von, bis: [von[0] + ux * breite, von[1] + uy * breite], ux, uy, breite, ab };
 }
 
+function rahmen(g) {
+  const xs = g.punkte.map(p => p[0]), ys = g.punkte.map(p => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, b: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+const markenOrt = (g, m) => { const r = rahmen(g); return [r.x + m.x * r.b, r.y + m.y * r.h]; };
+
 function element(name, attribute, text) {
   const e = document.createElementNS('http://www.w3.org/2000/svg', name);
   for (const [k, v] of Object.entries(attribute)) e.setAttribute(k, v);
@@ -113,7 +120,7 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {
     const gemessen = raum.masse[i] != null;
     const text = gemessen ? zahl(raum.masse[i]) + ' m' : g.fest ? `(${zahl(g.laengen[i])})` : '?';
     beschrifte(versetzt(laengs(mitte, vorne - hinten), 27), text, (gemessen ? '' : 'grau') + (gewaehlt ? ' wahl' : ''), 14);
-    beschrifte(versetzt(mitte, -13), buchstabe(i), gewaehlt ? 'wahl' : 'grau', 11);
+    beschrifte(versetzt(mitte, -13), buchstabe(i) + (raum.wandnotizen?.[i] ? ' ✎' : ''), gewaehlt ? 'wahl' : 'grau', 11);
   });
 
   raum.oeffnungen.forEach((o, j) => {
@@ -129,6 +136,13 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {
       const auf = [von[0] + ix * w, von[1] + iy * w];
       svg.append(element('path', { d: `M${von} L${auf} A${w} ${w} 0 0 ${sinn > 0 ? 0 : 1} ${bis}`, class: 'tuer' + gewaehlt, 'stroke-width': (gewaehlt ? 3 : 1.5) * u }));
     }
+  });
+  // Nummerierte Markierungen, Lage relativ zum Umriss
+  if (!klein) (raum.marken ?? []).forEach((m, k) => {
+    const [x, y] = markenOrt(g, m);
+    const gewaehlt = ziel?.art === 'marke' && ziel.k === k;
+    svg.append(element('circle', { cx: x, cy: y, r: (gewaehlt ? 13 : 10) * u, class: 'nadel' }));
+    svg.append(element('text', { x, y, class: 'nadel', 'font-size': 12 * u }, k + 1));
   });
   return { g, u };
 }

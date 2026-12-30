@@ -21,6 +21,7 @@
     <div id="kennzahlen"></div>
     <div id="flaeche">
       <svg id="blatt"></svg>
+      <button id="entfernen">Raum löschen</button>
       <button id="undo">Rückgängig</button>
     </div>
     <section id="panel"></section>
@@ -33,6 +34,7 @@
     <h2></h2>
     <p></p>
     <input autocomplete="off">
+    <textarea rows="5"></textarea>
     <menu>
       <button value="nein">Abbrechen</button>
       <button value="ja" class="haupt">Speichern</button>
@@ -49,9 +51,10 @@
     <menu><button class="haupt">Schließen</button></menu>
   </form>
 </dialog>
-<div id="druck"></div>
+<script src="jspdf.min.js"></script>
 <script src="ble.js"></script>
 <script src="plan.js"></script>
+<script src="pdf.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

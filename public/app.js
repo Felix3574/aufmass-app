@@ -19,7 +19,10 @@ const NAMEN = { tuer: 'Tür', fenster: 'Fenster', b: 'Breite', h: 'Höhe', a: 'A
 function anpassen(raum) {
   raum.h ??= null;
   raum.oeffnungen ??= [];
-  if (umlauf(raum.punkte) < 0 && !raum.oeffnungen.length) {
+  raum.notiz ??= '';
+  raum.wandnotizen ??= [];
+  raum.marken ??= [];
+  if (umlauf(raum.punkte) < 0 && !raum.oeffnungen.length && !raum.wandnotizen.length) {
     raum.punkte = [raum.punkte[0], ...raum.punkte.slice(1).reverse()];
     raum.masse = [...raum.masse].reverse();
   }
@@ -53,17 +56,20 @@ function h(tag, attribute = {}, ...kinder) {
 }
 
 // ---- Dialoge und Meldungen ----
-function frage(titel, { wert = null, text = '', ja = 'Speichern', zahlen = false } = {}) {
-  const d = $('dialog'), feld = d.querySelector('input');
+function frage(titel, { wert = null, text = '', ja = 'Speichern', zahlen = false, lang = false } = {}) {
+  const d = $('dialog'), eingabe = d.querySelector('input'), flaeche = d.querySelector('textarea');
+  const feld = lang ? flaeche : eingabe;
   d.querySelector('h2').textContent = titel;
   d.querySelector('p').textContent = text;
   d.querySelector('[value=ja]').textContent = ja;
-  feld.hidden = wert === null;
+  eingabe.hidden = lang || wert === null;
+  flaeche.hidden = !lang;
   feld.value = wert ?? '';
   feld.inputMode = zahlen ? 'decimal' : 'text';
   d.returnValue = '';
   d.showModal();
-  if (wert !== null) feld.select();
+  if (lang) feld.focus();
+  else if (wert !== null) feld.select();
   return new Promise(fertig => d.addEventListener('close', () => {
     fertig(d.returnValue === 'ja' ? (wert === null ? true : feld.value.trim()) : null);
   }, { once: true }));
@@ -136,7 +142,7 @@ function zeigeRaeume() {
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Raum in diesem Projekt.' }));
   $('liste').replaceChildren(...liste, h('button', { className: 'link', textContent: 'Projekt löschen', onclick: projektLoeschen }));
   $('aktion').replaceChildren(
-    h('button', { textContent: 'Als PDF speichern', onclick: pdf, disabled: !projekt().raeume.length }),
+    h('button', { textContent: 'Als PDF speichern', onclick: pdfLaden, disabled: !projekt().raeume.length }),
     h('button', { className: 'haupt', textContent: 'Raum hinzufügen', onclick: () => gehe('neu') }));
 }
 
@@ -171,8 +177,43 @@ function zielWert() {
   return ziel.feld === 'a' ? lage(r, loese(r), o).ab : o[ziel.feld];
 }
 
+const nimmtMass = () => ['wand', 'hoehe', 'oeff'].includes(ziel?.art);
+
+async function wandNotiz(i) {
+  const r = raum();
+  const text = await frage('Notiz zu Wand ' + buchstabe(i), { wert: r.wandnotizen[i] ?? '', lang: true });
+  if (text !== null) { merken(); r.wandnotizen[i] = text; speichern(); }
+  ziel = { art: 'wand', i };
+  zeigen();
+}
+
+async function raumNotiz() {
+  const r = raum();
+  const text = await frage('Notiz zum Raum', { wert: r.notiz, lang: true });
+  if (text !== null) { merken(); r.notiz = text; speichern(); }
+  waehleOffene(0);
+  zeigen();
+}
+
+async function markenText(k) {
+  const r = raum();
+  const text = await frage('Markierung ' + (k + 1), { wert: r.marken[k].text, lang: true });
+  if (text !== null) { merken(); r.marken[k].text = text; speichern(); }
+  zeigen();
+}
+
+function markeSetzen(q) {
+  const r = raum(), box = rahmen(loese(r));
+  merken();
+  r.marken.push({ x: (q[0] - box.x) / box.b, y: (q[1] - box.y) / box.h, text: '' });
+  ziel = { art: 'marke', k: r.marken.length - 1 };
+  speichern();
+  zeigen();
+  markenText(ziel.k);
+}
+
 function setzeWert(wert) {
-  if (ansicht.seite !== 'raum' || !ziel) return;
+  if (ansicht.seite !== 'raum' || !nimmtMass()) return;
   merken();
   const r = raum();
   if (ziel.art === 'wand') {
@@ -194,7 +235,7 @@ function setzeWert(wert) {
 
 function neuerMesswert(meter) {
   letzterWert = meter;
-  if (ansicht.seite === 'raum' && ziel && !$('dialog').open) setzeWert(meter);
+  if (ansicht.seite === 'raum' && nimmtMass() && !$('dialog').open) setzeWert(meter);
   else toast(`Gemessen: ${zahl(meter, 3)} m. Zum Eintragen einen Raum öffnen und ein Feld antippen.`);
 }
 
@@ -230,7 +271,27 @@ function zeigePanel() {
   const kopf = (name, hinweis, rechts) => h('div', { className: 'anzeige' }, h('span', { textContent: name }, h('small', { textContent: hinweis })), rechts);
   const inhalt = [];
 
-  if (ziel?.art === 'oeff') {
+  const notizZeile = text => text ? h('p', { className: 'notiz', textContent: text }) : null;
+
+  if (ziel?.art === 'notizwahl') {
+    const wand = ziel.wand;
+    inhalt.push(kopf('Notiz', 'Wozu gehört sie?'));
+    inhalt.push(h('div', { className: 'reihe' },
+      wand != null ? taste('Wand ' + buchstabe(wand), () => wandNotiz(wand)) : null,
+      taste('Ganzer Raum', raumNotiz),
+      taste('Stelle markieren', () => { ziel = { art: 'setzen' }; zeigen(); })));
+    inhalt.push(h('div', { className: 'reihe' }, taste('Abbrechen', () => { waehleOffene(0); zeigen(); })));
+  } else if (ziel?.art === 'setzen') {
+    inhalt.push(kopf('Stelle markieren', 'Tippe in die Zeichnung, zum Beispiel wo ein Kabel verläuft'));
+    inhalt.push(h('div', { className: 'reihe' }, taste('Abbrechen', () => { waehleOffene(0); zeigen(); })));
+  } else if (ziel?.art === 'marke') {
+    const k = ziel.k;
+    inhalt.push(kopf('Markierung ' + (k + 1), 'Mit Stift oder Finger verschiebbar'), notizZeile(r.marken[k].text));
+    inhalt.push(h('div', { className: 'reihe' },
+      taste('Entfernen', () => { merken(); r.marken.splice(k, 1); ziel = null; speichern(); zeigen(); }, { className: 'gefahr' }),
+      taste('Text ändern', () => markenText(k)),
+      taste('Fertig', () => { waehleOffene(0); zeigen(); }, { className: 'haupt' })));
+  } else if (ziel?.art === 'oeff') {
     const o = r.oeffnungen[ziel.j];
     inhalt.push(kopf(`${NAMEN[o.typ]} in Wand ${buchstabe(o.wand)}`, 'Feld antippen, dann messen', wertTaste()));
     const felder = (o.typ === 'fenster' ? ['b', 'h', 'a', 'br'] : ['b', 'h', 'a']).map(feld => {
@@ -248,13 +309,14 @@ function zeigePanel() {
     if (ziel?.art === 'wand') inhalt.push(kopf('Wand ' + buchstabe(ziel.i), 'Messen oder Wert antippen', wertTaste()));
     else if (ziel?.art === 'hoehe') inhalt.push(kopf('Raumhöhe', 'Vom Boden zur Decke messen', wertTaste()));
     else inhalt.push(kopf('Nichts ausgewählt', 'Wand, Tür oder Fenster antippen'));
+    inhalt.push(notizZeile(ziel?.art === 'wand' ? r.wandnotizen[ziel.i] : r.notiz));
     inhalt.push(h('div', { className: 'reihe' },
       taste('+ Tür', () => neueOeffnung('tuer')),
       taste('+ Fenster', () => neueOeffnung('fenster')),
       taste(r.h == null ? 'Raumhöhe' : `Höhe ${zahl(r.h)}`, () => { ziel = { art: 'hoehe' }; zeigen(); }),
-      taste('Raum löschen', raumLoeschen, { className: 'gefahr' })));
+      taste('Notiz', () => { ziel = { art: 'notizwahl', wand: ziel?.art === 'wand' ? ziel.i : null }; zeigen(); })));
   }
-  panel.replaceChildren(...inhalt);
+  panel.replaceChildren(...inhalt.filter(Boolean));
 }
 
 function zeigeKennzahlen() {
@@ -299,6 +361,7 @@ function zeigen() {
   $('liste').hidden = editor;
   $('editor').hidden = !editor;
   $('kennzahlen').hidden = s !== 'raum';
+  $('entfernen').hidden = s !== 'raum';
   if (editor) $('aktion').replaceChildren();
   if (s === 'projekte') zeigeProjekte();
   else if (s === 'raeume') zeigeRaeume();
@@ -448,6 +511,8 @@ function treffer(q) {
     strecken.forEach(([a, b], i) => { const d = abstandZu(q, a, b); if (d < weite) { weite = d; index = i; } });
     return index;
   };
+  const k = r.marken.findIndex(m => { const p = markenOrt(g, m); return Math.hypot(q[0] - p[0], q[1] - p[1]) < 20 * px; });
+  if (k >= 0) return { art: 'marke', k };
   const j = naechste(r.oeffnungen.map(o => { const l = lage(r, g, o); return [l.von, l.bis]; }), 22);
   if (j >= 0) return { art: 'oeff', j, feld: 'b' };
   const i = naechste(g.punkte.map((a, i) => [a, g.punkte[(i + 1) % g.punkte.length]]), 34);
@@ -464,7 +529,8 @@ $('blatt').addEventListener('pointerdown', e => {
   spur = { id: e.pointerId, x: e.clientX, y: e.clientY, punkte: [q], schieben: null, bewegt: false };
   if (ansicht.seite !== 'raum') return;
   const t = treffer(q);
-  if (t?.art === 'oeff') {
+  if (t?.art === 'marke' && ziel?.art !== 'setzen') spur.schieben = { k: t.k, vorher: JSON.stringify(daten) };
+  else if (t?.art === 'oeff') {
     const r = raum(), l = lage(r, loese(r), r.oeffnungen[t.j]);
     spur.schieben = { j: t.j, ab: l.ab, ux: l.ux, uy: l.uy, vorher: JSON.stringify(daten) };
   }
@@ -478,6 +544,13 @@ $('blatt').addEventListener('pointermove', e => {
     let vorschau = $('vorschau');
     if (!vorschau) $('blatt').append(vorschau = element('polyline', { id: 'vorschau', fill: 'none', stroke: '#e0302b', 'stroke-width': 0.08 }));
     vorschau.setAttribute('points', spur.punkte.join(' '));
+  } else if (spur.schieben?.k != null && spur.bewegt) {
+    const m = raum().marken[spur.schieben.k], box = rahmen(loese(raum()));
+    m.x = (q[0] - box.x) / box.b;
+    m.y = (q[1] - box.y) / box.h;
+    ziel = { art: 'marke', k: spur.schieben.k };
+    zeichneRaum();
+    zeigePanel();
   } else if (spur.schieben && spur.bewegt) {
     // Tür oder Fenster entlang der Wand verschieben
     const s = spur.schieben, o = raum().oeffnungen[s.j], start = spur.punkte[0];
@@ -503,55 +576,59 @@ $('blatt').addEventListener('pointerup', e => {
     speichern();
     zeigen();
   } else if (!bewegt) {
+    if (ziel?.art === 'setzen') return markeSetzen(start);
     ziel = treffer(start);
     zeigen();
   }
 });
 $('blatt').addEventListener('pointercancel', () => { spur = null; $('vorschau')?.remove(); });
 
-// ---- PDF: Druckansicht, in Chrome "Als PDF speichern" ----
-function tabelle(kopf, zeilen) {
-  const zeile = (werte, zelle) => h('tr', {}, ...werte.map(w => h(zelle, { textContent: w })));
-  return h('table', {}, zeile(kopf, 'th'), ...zeilen.map(z => zeile(z, 'td')));
-}
-
-function druckAufbauen() {
-  const p = projekt();
-  if (!p) return;
+// ---- PDF ----
+function pdfAufbauen(p) {
   const datum = new Date().toLocaleDateString('de-DE');
   const wert = (x, einheit) => x == null ? '–' : `${zahl(x)} ${einheit}`;
-  const seite = (titel, unter, ...inhalt) => h('section', {}, h('h1', { textContent: titel }), h('p', { textContent: unter }), ...inhalt);
-  const seiten = p.raeume.map(r => {
-    const k = kennzahlen(r), svg = element('svg', {});
-    grundriss(svg, r, { breite: 560, hoehe: 400 });
-    const waende = r.masse.map((m, i) => ['Wand ' + buchstabe(i), m != null ? zahl(m, 3) + ' m' : k.fest ? zahl(k.laengen[i], 3) + ' m' : '–', m != null ? 'gemessen' : k.fest ? 'berechnet' : 'offen']);
-    const oeffnungen = r.oeffnungen.map(o => {
-      const m = feld => zahl(o[feld]) + (o.gemessen[feld] ? '' : ' *');
-      return [`${NAMEN[o.typ]} in ${buchstabe(o.wand)}`, m('b'), m('h'), o.typ === 'fenster' ? m('br') : '–', zahl(lage(r, k, o).ab) + (o.gemessen.a ? '' : ' *')];
-    });
-    return seite(r.name, `${p.name}, ${datum}`, svg,
-      tabelle(['Bodenfläche', 'Wandfläche', 'Umfang', 'Raumhöhe', 'Raumvolumen'], [[wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(k.fest ? k.umfang : null, 'm'), wert(r.h, 'm'), wert(k.volumen, 'm³')]]),
-      tabelle(['Wand', 'Länge', 'Herkunft'], waende),
-      oeffnungen.length ? tabelle(['Öffnung', 'Breite (m)', 'Höhe (m)', 'Brüstung (m)', 'Abstand links (m)'], oeffnungen) : null,
-      h('p', { textContent: ['Winkel wie gezeichnet, nicht gemessen.', oeffnungen.length ? '* Standard- oder geschätzter Wert, nicht gemessen. Türen und Fenster sind von der Wandfläche abgezogen.' : '', warnung(r)].join(' ') }));
-  });
+  const pdf = neuesPdf();
   if (p.raeume.length > 1) {
-    seiten.unshift(seite(p.name, `Übersicht, ${datum}`, tabelle(['Raum', 'Bodenfläche', 'Wandfläche', 'Raumhöhe'], [
+    pdf.seite(p.name, `Übersicht, ${datum}`);
+    pdf.tabelle(['Raum', 'Bodenfläche', 'Wandfläche', 'Raumhöhe'], [
       ...p.raeume.map(r => { const k = kennzahlen(r); return [r.name, wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(r.h, 'm')]; }),
       ['Summe der vermessenen Räume', wert(summe(p.raeume, 'boden'), 'm²'), wert(summe(p.raeume, 'wand'), 'm²'), ''],
-    ])));
+    ], [2, 1, 1, 1]);
   }
-  $('druck').replaceChildren(...seiten);
+  for (const r of p.raeume) {
+    const k = kennzahlen(r), svg = element('svg', {});
+    grundriss(svg, r, { breite: 560, hoehe: 400 });
+    pdf.seite(r.name, `${p.name}, ${datum}`);
+    pdf.plan(svg, 560 / 400, 140);
+    pdf.tabelle(['Bodenfläche', 'Wandfläche', 'Umfang', 'Raumhöhe', 'Raumvolumen'],
+      [[wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(k.fest ? k.umfang : null, 'm'), wert(r.h, 'm'), wert(k.volumen, 'm³')]], [1, 1, 1, 1, 1]);
+    pdf.tabelle(['Wand', 'Länge', 'Herkunft', 'Notiz'], r.masse.map((m, i) => [buchstabe(i),
+      m != null ? zahl(m, 3) + ' m' : k.fest ? zahl(k.laengen[i], 3) + ' m' : '–',
+      m != null ? 'gemessen' : k.fest ? 'berechnet' : 'offen', r.wandnotizen[i] ?? '']), [1, 2, 2, 7]);
+    if (r.oeffnungen.length) {
+      pdf.tabelle(['Öffnung', 'Breite (m)', 'Höhe (m)', 'Brüstung (m)', 'Abstand links (m)'], r.oeffnungen.map(o => {
+        const m = feld => zahl(o[feld]) + (o.gemessen[feld] ? '' : ' *');
+        return [`${NAMEN[o.typ]} in ${buchstabe(o.wand)}`, m('b'), m('h'), o.typ === 'fenster' ? m('br') : '–', zahl(lage(r, k, o).ab) + (o.gemessen.a ? '' : ' *')];
+      }), [3, 2, 2, 2, 3]);
+    }
+    if (r.marken.length) pdf.tabelle(['Markierung', 'Notiz'], r.marken.map((m, i) => [i + 1, m.text]), [1, 5]);
+    if (r.notiz) pdf.tabelle(['Notiz zum Raum'], [[r.notiz]], [1]);
+    pdf.text(['Winkel wie gezeichnet, nicht gemessen.', r.oeffnungen.length ? '* Standard- oder geschätzter Wert, nicht gemessen. Türen und Fenster sind von der Wandfläche abgezogen.' : '', warnung(r)].join(' '));
+  }
+  return pdf.doc;
 }
-addEventListener('beforeprint', druckAufbauen);
-function pdf() {
-  druckAufbauen();
-  document.title = 'Aufmaß ' + projekt().name;   // Vorschlag für den Dateinamen
-  addEventListener('afterprint', () => { document.title = 'Aufmaß'; }, { once: true });
-  print();
+
+function pdfLaden() {
+  // Umlaute umschreiben, sonst geht der Dateiname beim Herunterladen verloren
+  const sauber = projekt().name.replace(/[äöüÄÖÜß]/g, c => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' })[c])
+    .replace(/[^A-Za-z0-9 _-]/g, '-');
+  const name = `Aufmass ${sauber} ${new Date().toISOString().slice(0, 10)}.pdf`;
+  pdfAufbauen(projekt()).save(name);
+  toast(`„${name}“ liegt in deinen Downloads.`);
 }
 
 // ---- Start ----
+$('entfernen').onclick = raumLoeschen;
 $('verbinden').onclick = () => verbinden(false);
 $('alle').onclick = () => { $('hilfe').close(); verbinden(true); };
 $('kopieren').onclick = () => navigator.clipboard.writeText($('log').textContent);
