@@ -368,7 +368,7 @@ function zeigePanel() {
       if (ziel?.art === 'wand') return gehe('wand', { w: ziel.i });
       ziel = { art: 'wandwahl' };
       zeigen();
-    })));
+    }), taste('Fertig', () => history.back(), { className: 'haupt' })));
   }
   panel.replaceChildren(...inhalt.filter(Boolean));
 }
@@ -456,6 +456,7 @@ function zeigeWandPanel() {
       taste('+ Steckdose', () => neuesBauteil('steckdose'), { className: 'haupt' }),
       taste('+ Schalter', () => neuesBauteil('schalter'), { className: 'haupt' })));
     if (r.h == null) inhalt.push(h('div', { className: 'reihe' }, taste('Raumhöhe messen', () => { ziel = { art: 'hoehe' }; zeigen(); })));
+    inhalt.push(h('div', { className: 'reihe breit' }, taste('Fertig', () => history.back())));
   }
   $('panel').replaceChildren(...inhalt);
 }
