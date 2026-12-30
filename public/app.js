@@ -397,7 +397,41 @@ let letzteWarnung = '';
 function zeichneRaum() {
   if (ansicht.seite === 'zeichnen') return freiblatt();
   if (ansicht.seite === 'wand') return void wandansicht($('blatt'), raum(), ansicht.w, { ...groesse(), ziel });
-  grundriss($('blatt'), raum(), { ...groesse(), ziel });
+  const { g, u } = grundriss($('blatt'), raum(), { ...groesse(), ziel });
+  // Anfasser an den Ecken, zum Verschieben
+  for (const [cx, cy] of g.punkte) $('blatt').append(element('circle', { cx, cy, r: 6 * u, class: 'ecke', 'stroke-width': 2 * u }));
+}
+
+// ---- Ecken verschieben ----
+const kreuzt = (a, b, c, d) => {
+  const seite = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  return seite(a, b, c) * seite(a, b, d) < 0 && seite(c, d, a) * seite(c, d, b) < 0;
+};
+const ueberschneidet = p => p.some((a, i) => p.some((c, j) => j > i && kreuzt(a, p[(i + 1) % p.length], c, p[(j + 1) % p.length])));
+
+// Neuer Umriss, wenn Ecke k an die Stelle q gezogen wird. Gemessene Wände behalten ihr Maß.
+function eckeZiehen(basis, k, q) {
+  const n = basis.length, punkte = basis.map(p => [...p]), fang = 14 / $('blatt').getScreenCTM().a;
+  const ziel = [...q];
+  // Fast waagerecht oder senkrecht zu einem Nachbarn: einrasten
+  for (const nachbar of [basis[(k + n - 1) % n], basis[(k + 1) % n]]) {
+    for (const a of [0, 1]) if (Math.abs(q[a] - nachbar[a]) < fang) ziel[a] = nachbar[a];
+  }
+  punkte[k] = ziel;
+  const g = loese({ ...raum(), punkte }, 1);
+  const neu = g.punkte.map(p => [p[0] + punkte[0][0], p[1] + punkte[0][1]]);
+  const gueltig = !g.ungueltig && g.laengen.every(l => l > 0.1) && !ueberschneidet(neu);
+  return { neu, gueltig };
+}
+
+function umrissUebernehmen(neu) {
+  const r = raum(), alt = loese(r), orte = r.marken.map(m => markenOrt(alt, m));
+  r.punkte = neu.map(p => [...p]);
+  const box = rahmen(loese(r));
+  r.marken.forEach((m, k) => {
+    m.x = (orte[k][0] - neu[0][0] - box.x) / box.b;
+    m.y = (orte[k][1] - neu[0][1] - box.y) / box.h;
+  });
 }
 
 function freiblatt() {
@@ -724,6 +758,10 @@ $('blatt').addEventListener('pointerdown', e => {
   else if (t?.art === 'oeff') {
     const r = raum(), l = lage(r, loese(r), r.oeffnungen[t.j]);
     spur.schieben = { j: t.j, ab: l.ab, ux: l.ux, uy: l.uy, vorher: JSON.stringify(daten) };
+  } else if (ziel?.art !== 'setzen' && ziel?.art !== 'wandwahl') {
+    const basis = loese(raum()).punkte, px = 1 / $('blatt').getScreenCTM().a;
+    const k = basis.findIndex(p => Math.hypot(q[0] - p[0], q[1] - p[1]) < 24 * px);
+    if (k >= 0) spur.schieben = { ecke: k, basis, neu: null, vorher: JSON.stringify(daten) };
   }
 });
 $('blatt').addEventListener('pointermove', e => {
@@ -735,6 +773,12 @@ $('blatt').addEventListener('pointermove', e => {
     let vorschau = $('vorschau');
     if (!vorschau) $('blatt').append(vorschau = element('polyline', { id: 'vorschau', fill: 'none', stroke: '#e0302b', 'stroke-width': 0.08 * blattMass() }));
     vorschau.setAttribute('points', spur.punkte.join(' '));
+  } else if (spur.schieben?.ecke != null && spur.bewegt) {
+    const s = spur.schieben, { neu, gueltig } = eckeZiehen(s.basis, s.ecke, q);
+    s.neu = gueltig ? neu : null;
+    let vorschau = $('vorschau');
+    if (!vorschau) $('blatt').append(vorschau = element('polygon', { id: 'vorschau', class: 'vorschau' }));
+    vorschau.setAttribute('points', neu.join(' '));
   } else if (spur.schieben?.bauteil != null && spur.bewegt) {
     // Steckdose oder Schalter auf der Wand verschieben
     const s = spur.schieben, r = raum(), el = r.elemente[s.bauteil], start = spur.punkte[0];
@@ -773,6 +817,13 @@ $('blatt').addEventListener('pointerup', e => {
     if (bewegt) strichUebernehmen([...punkte, blattPunkt(e)]);
     else eckeSetzen(start[0], start[1]);
     if (ansicht.seite === 'zeichnen') freiblatt();
+  } else if (bewegt && schieben?.ecke != null) {
+    if (schieben.neu) {
+      verlauf.push(schieben.vorher);
+      umrissUebernehmen(schieben.neu);
+      speichern();
+    } else toast('So geht die Form nicht auf.');
+    zeigen();
   } else if (bewegt && schieben) {
     verlauf.push(schieben.vorher);
     speichern();

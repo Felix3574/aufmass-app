@@ -7,14 +7,15 @@ const umlauf = p => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; ret
 
 // Die Winkel bleiben wie gezeichnet. Gemessene Wände bekommen ihr Maß, die übrigen
 // Längen werden so angepasst, dass sich der Raum wieder schließt.
-function loese(raum) {
+// festerMassstab: wenn die Punkte schon in Metern vorliegen
+function loese(raum, festerMassstab) {
   const p = raum.punkte, n = p.length;
   const kanten = p.map((a, i) => {
     const b = p[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     return { l, ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, m: raum.masse[i] };
   });
   const gemessen = kanten.filter(k => k.m != null);
-  const massstab = gemessen.length ? gemessen.reduce((s, k) => s + k.m / k.l, 0) / gemessen.length : 1;
+  const massstab = festerMassstab ?? (gemessen.length ? gemessen.reduce((s, k) => s + k.m / k.l, 0) / gemessen.length : 1);
   let sxx = 0, sxy = 0, syy = 0, rx = 0, ry = 0;
   for (const k of kanten) {
     k.ziel = k.m ?? k.l * massstab;
