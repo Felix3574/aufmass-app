@@ -1,0 +1,159 @@
+// Abgleich zwischen Geräten über den App-Ordner in Google Drive
+'use strict';
+
+// Die Client-ID ist öffentlich; Google lässt sie nur von den eingetragenen Adressen aus zu
+const CLIENT_ID = '230953226124-4l7uojnqqef6qhar60tjg20ob6b5cdln.apps.googleusercontent.com';
+const BEREICH = 'https://www.googleapis.com/auth/drive.appdata';   // nur der eigene App-Ordner
+const DATEI = 'aufmass.json';
+const S_AN = 'aufmass-drive', S_TOKEN = 'aufmass-token', S_BASIS = 'aufmass-basis', S_ZEIT = 'aufmass-abgeglichen';
+
+let laeuft = false, nochmal = false, syncUhr, syncFehler = '';
+
+const aktiv = () => localStorage.getItem(S_AN) === '1';
+function gueltigerToken() {
+  try {
+    const t = JSON.parse(localStorage.getItem(S_TOKEN));
+    return t && t.bis > Date.now() + 60000 ? t.wert : null;
+  } catch { return null; }
+}
+
+// Öffnet bei Bedarf das Google-Fenster; muss dann direkt aus einem Tipp heraus aufgerufen werden
+function anmelden() {
+  return new Promise((fertig, fehler) => {
+    if (!window.google?.accounts) return fehler(new Error('Google ist nicht erreichbar. Besteht eine Internetverbindung?'));
+    google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID,
+      scope: BEREICH,
+      callback: a => {
+        if (!a.access_token || !google.accounts.oauth2.hasGrantedAllScopes(a, BEREICH)) return fehler(new Error('Der Zugriff auf Drive wurde nicht erlaubt.'));
+        localStorage.setItem(S_TOKEN, JSON.stringify({ wert: a.access_token, bis: Date.now() + a.expires_in * 1000 }));
+        fertig(a.access_token);
+      },
+      error_callback: () => fehler(new Error('Anmeldung abgebrochen.')),
+    }).requestAccessToken({ prompt: '' });
+  });
+}
+
+async function drive(token, adresse, optionen = {}) {
+  const antwort = await fetch('https://www.googleapis.com/' + adresse, { ...optionen, cache: 'no-store', headers: { ...optionen.headers, Authorization: 'Bearer ' + token } });
+  if (antwort.status === 401) { localStorage.removeItem(S_TOKEN); throw new Error('Bitte noch einmal anmelden.'); }
+  if (!antwort.ok) throw new Error(`Google Drive meldet Fehler ${antwort.status}.`);
+  return antwort;
+}
+
+/* Vergleich mit dem Stand beim letzten Abgleich (basis):
+   nur eine Seite geändert → diese gilt; beide geändert → Drive gilt, der eigene Stand bleibt als Kopie. */
+function zusammenfuehren(hier, dort, basis) {
+  const text = p => p ? JSON.stringify(p) : null;
+  const ids = [...new Set([...hier, ...dort].map(p => p.id))];
+  return ids.flatMap(id => {
+    const h_ = hier.find(p => p.id === id), d = dort.find(p => p.id === id), alt = basis[id] ?? null;
+    if (text(h_) === text(d)) return [h_];
+    if (text(h_) === alt) return d ? [d] : [];        // hier unverändert
+    if (text(d) === alt) return h_ ? [h_] : [];       // in Drive unverändert
+    if (!h_) return [d];                              // gelöscht gegen geändert: behalten
+    if (!d) return [h_];
+    const geraet = /Android|iPhone/.test(navigator.userAgent) ? 'Handy' : 'PC';
+    return [d, { ...h_, id: neueId(), name: `${h_.name} (Stand vom ${geraet})` }];
+  });
+}
+
+async function abgleichen(token) {
+  if (laeuft) { nochmal = true; return; }
+  laeuft = true; syncFehler = ''; zeigeSync();
+  try {
+    const q = new URLSearchParams({ spaces: 'appDataFolder', q: `name='${DATEI}'`, fields: 'files(id)' });
+    const { files } = await (await drive(token, 'drive/v3/files?' + q)).json();
+    let dort = [];
+    if (files.length) {
+      const inhalt = await (await drive(token, `drive/v3/files/${files[0].id}?alt=media`)).json();
+      if (inhalt.app !== 'aufmass') throw new Error('Die Datei in Drive ist beschädigt.');
+      dort = inhalt.projekte;
+      dort.forEach(p => p.raeume.forEach(anpassen));
+    }
+    // Nicht mitten in eine Eingabe hineinplatzen
+    if (spur || $('dialog').open || ansicht.seite === 'zeichnen') { nochmal = true; return; }
+
+    const basis = JSON.parse(localStorage.getItem(S_BASIS) || '{}');
+    const ergebnis = zusammenfuehren(daten.projekte, dort, basis);
+    uebernehmen(ergebnis);
+
+    const inhalt = JSON.stringify({ app: 'aufmass', version: 1, projekte: ergebnis });
+    const neueBasis = Object.fromEntries(ergebnis.map(p => [p.id, JSON.stringify(p)]));
+    if (JSON.stringify(dort) !== JSON.stringify(ergebnis)) {
+      if (files.length) {
+        await drive(token, `upload/drive/v3/files/${files[0].id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: inhalt });
+      } else {
+        const trenner = 'aufmass' + Date.now();
+        const teil = (daten_) => `--${trenner}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${daten_}\r\n`;
+        await drive(token, 'upload/drive/v3/files?uploadType=multipart', {
+          method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + trenner },
+          body: teil(JSON.stringify({ name: DATEI, parents: ['appDataFolder'] })) + teil(inhalt) + `--${trenner}--`,
+        });
+      }
+    }
+    localStorage.setItem(S_BASIS, JSON.stringify(neueBasis));
+    localStorage.setItem(S_ZEIT, new Date().toISOString());
+  } catch (e) {
+    syncFehler = e.message;
+  } finally {
+    laeuft = false;
+    zeigeSync();
+    if (nochmal) { nochmal = false; planeAbgleich(); }
+  }
+}
+
+// Ergebnis anzeigen, ohne das offene Projekt zu wechseln
+function uebernehmen(projekte) {
+  if (JSON.stringify(projekte) === JSON.stringify(daten.projekte)) return;
+  const offen = projekt()?.id;
+  daten.projekte = projekte;
+  verlauf = [];   // „Rückgängig“ darf keinen alten Stand zurückholen
+  localStorage.setItem(SPEICHER, JSON.stringify(daten));
+  const p = daten.projekte.findIndex(x => x.id === offen);
+  if (p >= 0) ansicht.p = p;
+  else if (ansicht.seite !== 'projekte') ansicht.seite = 'projekte';
+  ziel = null;
+  zeigen();
+}
+
+// Nach Änderungen leise abgleichen, solange die Anmeldung noch gilt
+function planeAbgleich() {
+  clearTimeout(syncUhr);
+  if (!aktiv()) return;
+  syncUhr = setTimeout(() => {
+    const token = gueltigerToken();
+    if (token) abgleichen(token);
+    else zeigeSync();
+  }, 3000);
+}
+
+async function jetztAbgleichen() {
+  try {
+    const token = gueltigerToken() ?? await anmelden();
+    localStorage.setItem(S_AN, '1');
+    await abgleichen(token);
+    if (!syncFehler) toast('Mit Google Drive abgeglichen.');
+  } catch (e) {
+    syncFehler = e.message;
+    zeigeSync();
+  }
+}
+
+function syncText() {
+  if (laeuft) return 'Wird abgeglichen …';
+  if (syncFehler) return syncFehler + ' Antippen zum Wiederholen.';
+  if (!aktiv()) return 'Mit Google Drive verbinden';
+  if (!gueltigerToken()) return 'Antippen, um mit Google Drive abzugleichen';
+  const zeit = localStorage.getItem(S_ZEIT);
+  return zeit ? `Mit Drive abgeglichen um ${new Date(zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr` : 'Jetzt abgleichen';
+}
+
+function zeigeSync() {
+  const knopf = $('sync');
+  if (knopf) knopf.textContent = '☁ ' + syncText();
+}
+
+addEventListener('online', planeAbgleich);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) planeAbgleich(); else zeigeSync(); });
+planeAbgleich();

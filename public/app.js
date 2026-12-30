@@ -54,7 +54,10 @@ const $ = id => document.getElementById(id);
 const projekt = () => daten.projekte[ansicht.p];
 const raum = () => projekt()?.raeume[ansicht.r];
 const merken = () => { verlauf.push(JSON.stringify(daten)); if (verlauf.length > 50) verlauf.shift(); };
-const speichern = () => localStorage.setItem(SPEICHER, JSON.stringify(daten));
+const speichern = () => {
+  localStorage.setItem(SPEICHER, JSON.stringify(daten));
+  if (typeof planeAbgleich === 'function') planeAbgleich();
+};
 
 function h(tag, attribute = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -162,10 +165,11 @@ function zeigeProjekte() {
     return eintrag(bild, p.name, anzahlRaeume(p.raeume.length) + (boden ? `, ${zahl(boden)} m²` : ''), () => gehe('raeume', { p: i }));
   });
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Projekt. Lege eins an, zum Beispiel für eine Wohnung oder Baustelle.' }));
-  $('liste').replaceChildren(h('h1', { textContent: 'Projekte' }), h('div', {}, ...liste), h('button', { className: 'link', textContent: 'Sicherung speichern oder einlesen', onclick: () => zeigeSicherung() }));
+  $('liste').replaceChildren(h('h1', { textContent: 'Projekte' }), h('button', { id: 'sync', onclick: () => jetztAbgleichen() }), h('div', {}, ...liste), h('button', { className: 'link', textContent: 'Sicherung speichern oder einlesen', onclick: () => zeigeSicherung() }));
   $('aktion').replaceChildren(
     h('button', { textContent: 'Als PDF speichern', onclick: () => pdfAuswahl(daten.projekte), disabled: !daten.projekte.some(p => p.raeume.length) }),
     h('button', { className: 'haupt', textContent: 'Neues Projekt', onclick: neuesProjekt }));
+  if (typeof zeigeSync === 'function') zeigeSync();
 }
 
 function zeigeRaeume() {
