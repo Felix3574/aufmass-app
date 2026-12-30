@@ -524,7 +524,7 @@ function zeigen() {
   if (['raeume', 'neu', 'zeichnen', 'raum', 'wand'].includes(ansicht.seite) && !projekt()) ansicht.seite = 'projekte';
   if (['raum', 'wand'].includes(ansicht.seite) && !raum()) ansicht.seite = 'raeume';
   const s = ansicht.seite, editor = ['raum', 'zeichnen', 'wand'].includes(s);
-  $('zurueck').hidden = s === 'projekte';
+  $('zurueck').hidden = $('start').hidden = s === 'projekte';
   $('titel').textContent = { projekte: 'Aufmaß', raeume: projekt()?.name, neu: 'Neuer Raum', zeichnen: umbau || ansicht.umbau ? 'Wand neu zeichnen' : 'Raum zeichnen', raum: raum()?.name, wand: `Wand ${buchstabe(ansicht.w ?? 0)}, ${raum()?.name}` }[s];
   $('liste').hidden = editor;
   $('editor').hidden = !editor;
@@ -584,6 +584,7 @@ function raumAnlegen(punkte) {
 }
 
 $('zurueck').onclick = () => history.back();
+$('start').onclick = () => gehe('projekte');
 $('titel').onclick = async () => {
   const was = ansicht.seite === 'raum' ? raum() : ansicht.seite === 'raeume' ? projekt() : null;
   if (!was) return;
