@@ -90,6 +90,7 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 #verbindung menu { justify-content: center; margin-top: 8px; }
 #sicherung button[type=button] { width: 100%; margin-bottom: 8px; min-height: 50px; }
 #sicherung > form > p { color: var(--leise); }
+#neuziehen { position: absolute; left: 8px; top: 8px; font-size: .85rem; min-height: 38px; }
 .bild { width: 100%; height: auto; background: var(--grund); border-radius: 12px; }
 .strecke { stroke: #97a6b8; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 12; }
 .wellen { stroke: var(--fenster); stroke-width: 4; stroke-linecap: round; opacity: 0; }

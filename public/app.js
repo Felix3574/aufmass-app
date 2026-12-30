@@ -43,6 +43,9 @@ daten.projekte.forEach(p => { p.id ??= neueId(); p.raeume.forEach(anpassen); });
 let ansicht = { seite: 'projekte', p: 0, r: 0 };   // projekte | raeume | neu | zeichnen | raum
 let ziel = null;    // wohin der nächste Messwert geht
 let ecken = [];
+// Beim Neuzeichnen einer Wand: welche Ecken stammen noch vom alten Raum, und wie groß ist das Blatt
+let umbau = null;
+const blattMass = () => umbau ? umbau.mass : 1;   // 1 = das normale Blatt mit 10 Einheiten Breite
 let verlauf = [];
 let letzterWert = null;
 
@@ -124,12 +127,15 @@ function gehe(seite, werte = {}, ersetzen = false) {
   history[ersetzen ? 'replaceState' : 'pushState'](ansicht, '');
   if (seite === 'raum') { ziel = null; waehleOffene(0); }
   if (seite === 'wand') ziel = null;
-  if (seite === 'zeichnen') ecken = [];
+  if (seite === 'zeichnen') { ecken = []; umbau = null; }
   zeigen();
 }
 addEventListener('popstate', e => {
   ansicht = e.state ?? { seite: 'projekte', p: 0, r: 0 };
   ziel = null;
+  umbau = null;
+  ecken = [];
+  if (ansicht.seite === 'zeichnen' && raum() && ansicht.umbau) ansicht.seite = 'raum';
   if (ansicht.seite === 'raum' && raum()) waehleOffene(0);
   zeigen();
 });
@@ -179,7 +185,7 @@ function zeigeVorlagen() {
     const bild = miniatur(punkte);
     return h('button', { onclick: () => raumAnlegen(punkte.map(p => [...p])) }, bild, name);
   });
-  karten.push(h('button', { className: 'haupt', textContent: 'Selbst zeichnen', onclick: () => gehe('zeichnen', {}, true) }));
+  karten.push(h('button', { className: 'haupt', textContent: 'Selbst zeichnen', onclick: () => gehe('zeichnen', { umbau: false }, true) }));
   $('liste').replaceChildren(h('div', { className: 'vorlagen' }, ...karten));
   $('aktion').replaceChildren();
 }
@@ -395,15 +401,61 @@ function zeichneRaum() {
 }
 
 function freiblatt() {
-  const svg = $('blatt');
-  svg.setAttribute('viewBox', '0 0 10 12');
+  const svg = $('blatt'), k = blattMass();
+  svg.setAttribute('viewBox', umbau ? umbau.sicht : '0 0 10 12');
   svg.replaceChildren();
   ecken.forEach((e, i) => {
-    if (i) svg.append(strecke(ecken[i - 1], e, 'wand', 0.08));
-    svg.append(element('circle', { cx: e[0], cy: e[1], r: i ? 0.1 : 0.28, fill: i ? '#17202b' : '#e0302b' }));
+    if (i) svg.append(strecke(ecken[i - 1], e, 'wand', 0.08 * k));
+    // Rot: hier endet die Zeichnung. Blau beim Neuzeichnen: hier geht es weiter
+    const weiter = umbau && i === ecken.length - 1;
+    svg.append(element('circle', { cx: e[0], cy: e[1], r: (!i || weiter ? 0.26 : 0.1) * k, fill: !i ? '#e0302b' : weiter ? '#2b7bc9' : '#17202b' }));
   });
-  $('panel').replaceChildren(h('div', { className: 'anzeige' }, h('span', { textContent: ecken.length < 3 ? 'Wände ziehen oder Ecken antippen' : 'Weiter bis zum roten Startpunkt' })));
-  $('undo').disabled = !ecken.length;
+  const text = umbau ? 'Zieh vom blauen zum roten Punkt' : ecken.length < 3 ? 'Wände ziehen oder Ecken antippen' : 'Weiter bis zum roten Startpunkt';
+  const hinweis = umbau ? 'Gerade oder mit neuen Ecken. „Rückgängig“ nimmt auch Nachbarwände weg.' : '';
+  $('panel').replaceChildren(
+    h('div', { className: 'anzeige' }, h('span', { textContent: text }, h('small', { textContent: hinweis }))),
+    ...(umbau ? [h('div', { className: 'reihe' }, h('button', { textContent: 'Abbrechen', onclick: () => history.back() }))] : []));
+  $('undo').disabled = umbau ? ecken.length < 2 : !ecken.length;
+}
+
+// Die angetippte Wand entfernen und auf dem Blatt neu ziehen lassen
+async function wandNeuZeichnen() {
+  const r = raum(), i = ziel.i;
+  const dran = r.oeffnungen.some(o => o.wand === i) || r.elemente.some(e => e.wand === i);
+  if (dran && !await frage(`Wand ${buchstabe(i)} neu zeichnen?`, { text: 'Türen, Fenster und Steckdosen an dieser Wand werden dabei entfernt.', ja: 'Neu zeichnen' })) return;
+  const g = loese(r), n = g.punkte.length, box = rahmen(g);
+  gehe('zeichnen', { umbau: true });
+  // Offener Linienzug: von der Ecke hinter der Wand einmal herum bis zur Ecke davor
+  ecken = g.punkte.map((_, k) => [...g.punkte[(i + 1 + k) % n]]);
+  const rand = Math.max(box.b, box.h) * 0.3;
+  const sicht = [box.x - rand, box.y - rand, box.b + 2 * rand, box.h + 2 * rand];
+  umbau = { erste: (i + 1) % n, behalten: n, mass: Math.max(sicht[2], sicht[3] * 10 / 12) / 10, sicht: sicht.join(' ') };
+  zeigen();
+}
+
+// Neuen Umriss übernehmen; alles an den unveränderten Wänden bleibt erhalten
+function umbauAbschliessen() {
+  const r = raum(), alt = loese(r), n = alt.punkte.length, { erste, behalten } = umbau;
+  if (ecken.length < 3 || Math.abs(umlauf(ecken)) < 0.1 * blattMass() ** 2) return toast('So entsteht noch kein Raum.');
+  merken();
+  // alte Wandnummer → neue Wandnummer
+  const neu = new Map(Array.from({ length: behalten - 1 }, (_, k) => [(erste + k) % n, k]));
+  const uebertrage = liste => ecken.map((_, k) => k < behalten - 1 ? liste[(erste + k) % n] : undefined);
+  const orte = r.marken.map(m => markenOrt(alt, m));
+  const ursprung = alt.punkte[erste];
+  r.punkte = ecken.map(p => [...p]);
+  r.masse = uebertrage(r.masse).map(m => m ?? null);
+  r.wandnotizen = uebertrage(r.wandnotizen).map(t => t ?? '');
+  for (const liste of ['oeffnungen', 'elemente']) r[liste] = r[liste].filter(x => neu.has(x.wand)).map(x => ({ ...x, wand: neu.get(x.wand) }));
+  const box = rahmen(loese(r));
+  r.marken.forEach((m, k) => {
+    m.x = (orte[k][0] - ursprung[0] - box.x) / box.b;
+    m.y = (orte[k][1] - ursprung[1] - box.y) / box.h;
+  });
+  speichern();
+  ecken = [];
+  umbau = null;
+  history.back();
 }
 
 // ---- Wandansicht ----
@@ -473,11 +525,12 @@ function zeigen() {
   if (['raum', 'wand'].includes(ansicht.seite) && !raum()) ansicht.seite = 'raeume';
   const s = ansicht.seite, editor = ['raum', 'zeichnen', 'wand'].includes(s);
   $('zurueck').hidden = s === 'projekte';
-  $('titel').textContent = { projekte: 'Aufmaß', raeume: projekt()?.name, neu: 'Neuer Raum', zeichnen: 'Raum zeichnen', raum: raum()?.name, wand: `Wand ${buchstabe(ansicht.w ?? 0)}, ${raum()?.name}` }[s];
+  $('titel').textContent = { projekte: 'Aufmaß', raeume: projekt()?.name, neu: 'Neuer Raum', zeichnen: umbau || ansicht.umbau ? 'Wand neu zeichnen' : 'Raum zeichnen', raum: raum()?.name, wand: `Wand ${buchstabe(ansicht.w ?? 0)}, ${raum()?.name}` }[s];
   $('liste').hidden = editor;
   $('editor').hidden = !editor;
   $('kennzahlen').hidden = s !== 'raum';
   $('entfernen').hidden = s !== 'raum';
+  $('neuziehen').hidden = !(s === 'raum' && ziel?.art === 'wand');
   if (editor) $('aktion').replaceChildren();
   if (s === 'projekte') zeigeProjekte();
   else if (s === 'raeume') zeigeRaeume();
@@ -542,7 +595,12 @@ $('titel').onclick = async () => {
   zeigen();
 };
 $('undo').onclick = () => {
-  if (ansicht.seite === 'zeichnen') { ecken.pop(); return freiblatt(); }
+  if (ansicht.seite === 'zeichnen') {
+    if (umbau && ecken.length < 2) return;
+    ecken.pop();
+    if (umbau) umbau.behalten = Math.min(umbau.behalten, ecken.length);
+    return freiblatt();
+  }
   if (!verlauf.length) return;
   daten = JSON.parse(verlauf.pop());
   speichern();
@@ -553,8 +611,11 @@ $('undo').onclick = () => {
 
 // ---- Zeichnen mit Stift oder Finger ----
 function eckeSetzen(x, y, toleranz = 0.18) {
-  if (ecken.length >= 3 && Math.hypot(x - ecken[0][0], y - ecken[0][1]) < 0.7) return schliessen();
-  const p = [Math.round(x * 4) / 4, Math.round(y * 4) / 4];
+  const k = blattMass();
+  if (ecken.length >= (umbau ? 2 : 3) && Math.hypot(x - ecken[0][0], y - ecken[0][1]) < 0.7 * k) return schliessen();
+  // Auf dem leeren Blatt am Raster ausrichten, beim Umbau auf Zentimeter
+  const raster = umbau ? 100 : 4;
+  const p = [Math.round(x * raster) / raster, Math.round(y * raster) / raster];
   const v = ecken[ecken.length - 1];
   if (v) {
     const dx = Math.abs(p[0] - v[0]), dy = Math.abs(p[1] - v[1]);
@@ -566,10 +627,13 @@ function eckeSetzen(x, y, toleranz = 0.18) {
 }
 
 function schliessen() {
-  // Schlusswand gerade ziehen
-  const a = ecken[0], z = ecken[ecken.length - 1];
-  if (Math.abs(z[0] - a[0]) <= 0.5) z[0] = a[0];
-  if (Math.abs(z[1] - a[1]) <= 0.5) z[1] = a[1];
+  // Schlusswand gerade ziehen, aber keine alten Ecken verrücken
+  const a = ecken[0], z = ecken[ecken.length - 1], k = blattMass();
+  if (!umbau || ecken.length > umbau.behalten) {
+    if (Math.abs(z[0] - a[0]) <= 0.5 * k) z[0] = a[0];
+    if (Math.abs(z[1] - a[1]) <= 0.5 * k) z[1] = a[1];
+  }
+  if (umbau) return umbauAbschliessen();
   // Ecken ohne echten Knick entfernen
   for (let i = ecken.length - 1; i >= 0 && ecken.length > 3; i--) {
     const v = ecken[(i + ecken.length - 1) % ecken.length], e = ecken[i], n = ecken[(i + 1) % ecken.length];
@@ -595,12 +659,12 @@ function vereinfache(punkte, genauigkeit) {
 }
 
 function strichUebernehmen(spur) {
-  let punkte = vereinfache(spur, 0.35);
-  const nah = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1;
+  let punkte = vereinfache(spur, 0.35 * blattMass());
+  const nah = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < blattMass();
   if (ecken.length) {
     const letzte = ecken[ecken.length - 1];
     if (!nah(punkte[0], letzte)) punkte.reverse();
-    if (!nah(punkte[0], letzte)) return toast('Bitte am letzten Punkt weiterzeichnen.');
+    if (!nah(punkte[0], letzte)) return toast(umbau ? 'Bitte am blauen Punkt anfangen.' : 'Bitte am letzten Punkt weiterzeichnen.');
     punkte = punkte.slice(1);
   }
   for (const p of punkte) {
@@ -668,7 +732,7 @@ $('blatt').addEventListener('pointermove', e => {
   if (Math.hypot(e.clientX - spur.x, e.clientY - spur.y) > 10) spur.bewegt = true;
   if (ansicht.seite === 'zeichnen') {
     let vorschau = $('vorschau');
-    if (!vorschau) $('blatt').append(vorschau = element('polyline', { id: 'vorschau', fill: 'none', stroke: '#e0302b', 'stroke-width': 0.08 }));
+    if (!vorschau) $('blatt').append(vorschau = element('polyline', { id: 'vorschau', fill: 'none', stroke: '#e0302b', 'stroke-width': 0.08 * blattMass() }));
     vorschau.setAttribute('points', spur.punkte.join(' '));
   } else if (spur.schieben?.bauteil != null && spur.bewegt) {
     // Steckdose oder Schalter auf der Wand verschieben
@@ -843,6 +907,7 @@ function pdfLaden(auswahl, inhalt) {
 
 // ---- Start ----
 $('entfernen').onclick = raumLoeschen;
+$('neuziehen').onclick = wandNeuZeichnen;
 $('verbinden').onclick = zeigeVerbindung;
 $('suchen').onclick = () => verbinden(false);
 $('alle').onclick = () => verbinden(true);
