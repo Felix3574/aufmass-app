@@ -87,10 +87,31 @@ function toast(text) {
   toastUhr = setTimeout(() => { $('toast').hidden = true; }, 3500);
 }
 
+// Verbindungsfenster mit Gerät und Handy
+let zuUhr;
 function meldeStatus(zustand, text) {
+  const d = $('verbindung'), vorher = d.dataset.zustand;
   $('verbinden').className = zustand;
   $('verbinden').lastElementChild.textContent = { an: 'Verbunden', sucht: 'Verbinde …', aus: 'Verbinden' }[zustand];
-  if (text) toast(text);
+  d.dataset.zustand = zustand;
+  $('vtitel').textContent = { aus: 'Messgerät verbinden', sucht: 'Verbindung wird aufgebaut …', an: 'Verbunden' }[zustand];
+  $('vtext').textContent = text ?? {
+    aus: 'Bluetooth am Messgerät einschalten, dann auf „Messgerät suchen“ tippen.',
+    sucht: 'Einen Moment, Handy und Messgerät finden sich.',
+    an: 'Jetzt am Gerät messen.',
+  }[zustand];
+  $('suchen').hidden = zustand !== 'aus';
+  $('trennen').hidden = zustand !== 'an';
+  if (!d.open) { if (text) toast(text); return; }
+  // Nach dem Verbinden kurz den Haken zeigen, dann von selbst schließen
+  clearTimeout(zuUhr);
+  if (zustand === 'an' && vorher !== 'an') zuUhr = setTimeout(() => d.close(), 1800);
+}
+
+function zeigeVerbindung() {
+  clearTimeout(zuUhr);
+  meldeStatus($('verbindung').dataset.zustand);
+  $('verbindung').showModal();
 }
 
 // ---- Navigation (auch mit der Zurück-Taste von Android) ----
@@ -129,7 +150,7 @@ function zeigeProjekte() {
     return eintrag(bild, p.name, anzahlRaeume(p.raeume.length) + (boden ? `, ${zahl(boden)} m²` : ''), () => gehe('raeume', { p: i }));
   });
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Projekt. Lege eins an, zum Beispiel für eine Wohnung oder Baustelle.' }));
-  $('liste').replaceChildren(...liste, h('button', { className: 'link', textContent: 'Verbindungsprobleme?', onclick: () => $('hilfe').showModal() }));
+  $('liste').replaceChildren(...liste, h('button', { className: 'link', textContent: 'Verbindungsprobleme?', onclick: zeigeVerbindung }));
   $('aktion').replaceChildren(
     h('button', { textContent: 'Als PDF speichern', onclick: () => pdfAuswahl(daten.projekte), disabled: !daten.projekte.some(p => p.raeume.length) }),
     h('button', { className: 'haupt', textContent: 'Neues Projekt', onclick: neuesProjekt }));
@@ -678,8 +699,10 @@ function pdfLaden(auswahl, inhalt) {
 
 // ---- Start ----
 $('entfernen').onclick = raumLoeschen;
-$('verbinden').onclick = () => verbinden(false);
-$('alle').onclick = () => { $('hilfe').close(); verbinden(true); };
+$('verbinden').onclick = zeigeVerbindung;
+$('suchen').onclick = () => verbinden(false);
+$('alle').onclick = () => verbinden(true);
+$('trennen').onclick = () => geraet?.gatt.disconnect();
 $('kopieren').onclick = () => navigator.clipboard.writeText($('log').textContent);
 history.replaceState(ansicht, '');
 zeigen();

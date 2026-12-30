@@ -81,7 +81,29 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 #auswahl input { width: 22px; height: 22px; flex: none; accent-color: var(--haupt); }
 #auswahl fieldset { border: 0; border-top: 1px solid var(--kante); margin: 10px 0 0; padding: 6px 0 0; }
 #auswahl legend { color: var(--leise); font-size: .85rem; padding: 0; }
-#hilfe button[type=button] { width: 100%; margin-bottom: 8px; }
+#verbindung { text-align: center; }
+#verbindung button[type=button] { width: 100%; margin-bottom: 8px; min-height: 50px; }
+#verbindung h2 { margin-top: 12px; }
+#verbindung > form > p { color: var(--leise); min-height: 2.8em; margin: 0 0 14px; }
+#verbindung details { text-align: left; font-size: .85rem; padding: 6px 0 0; }
+#verbindung summary { min-height: 36px; color: var(--leise); }
+#verbindung menu { justify-content: center; margin-top: 8px; }
+.bild { width: 100%; height: auto; background: var(--grund); border-radius: 12px; }
+.strecke { stroke: #97a6b8; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 12; }
+.wellen { stroke: var(--fenster); stroke-width: 4; stroke-linecap: round; opacity: 0; }
+.haken { opacity: 0; transform-origin: 166px 88px; }
+.haken circle { fill: #2f9e5b; }
+.haken path { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+[data-zustand=sucht] .strecke { stroke: var(--fenster); animation: fluss .7s linear infinite; }
+[data-zustand=sucht] .wellen { opacity: 1; }
+[data-zustand=sucht] .wellen path { animation: funk 1.2s ease-in-out infinite; }
+[data-zustand=sucht] .wellen path:nth-child(even) { animation-delay: .3s; }
+[data-zustand=an] .strecke { stroke: #2f9e5b; stroke-dasharray: none; }
+[data-zustand=an] .haken { opacity: 1; animation: plopp .35s ease-out; }
+@keyframes fluss { to { stroke-dashoffset: -28; } }
+@keyframes funk { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+@keyframes plopp { from { transform: scale(.4); } }
+@media (prefers-reduced-motion: reduce) { .bild * { animation: none !important; } }
 pre { max-height: 30dvh; overflow: auto; font-size: .7rem; white-space: pre-wrap; word-break: break-all; }
 
 /* Zeichnung, auch im PDF */

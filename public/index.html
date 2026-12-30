@@ -56,14 +56,46 @@
     </menu>
   </form>
 </dialog>
-<dialog id="hilfe">
+<dialog id="verbindung" data-zustand="aus" aria-labelledby="vtitel">
   <form method="dialog">
-    <h2>Verbindungsprobleme</h2>
-    <p>Bluetooth an Handy und Messgerät einschalten und die Bosch-App schließen.</p>
-    <button type="button" id="alle">Alle Geräte anzeigen</button>
-    <button type="button" id="kopieren">Protokoll kopieren</button>
-    <pre id="log"></pre>
-    <menu><button class="haupt">Schließen</button></menu>
+    <svg class="bild" viewBox="0 0 320 170" aria-hidden="true">
+      <!-- Messgerät -->
+      <g class="geraet">
+        <rect x="42" y="22" width="68" height="136" rx="14" fill="#2f8f4e"/>
+        <rect x="42" y="132" width="68" height="26" rx="12" fill="#22262b"/>
+        <rect x="52" y="36" width="48" height="52" rx="5" fill="#dfeee6"/>
+        <path d="M60 52h22" stroke="#7a9187" stroke-width="4" stroke-linecap="round"/>
+        <path d="M60 72h32" stroke="#17202b" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="76" cy="112" r="14" fill="#e0302b"/>
+        <circle cx="66" cy="22" r="5" fill="#e0302b"/>
+      </g>
+      <!-- Handy -->
+      <g class="handy">
+        <rect x="222" y="14" width="78" height="146" rx="14" fill="#2b3a4d"/>
+        <rect x="228" y="26" width="66" height="122" rx="6" fill="#fff"/>
+        <path d="M240 56H282V92H264V112H240Z" fill="#e8edf3" stroke="#17202b" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M240 56H282" stroke="#e0302b" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <!-- Funkstrecke -->
+      <path class="strecke" d="M122 88H210"/>
+      <g class="wellen" fill="none">
+        <path d="M128 74q10 14 0 28"/><path d="M140 64q18 24 0 48"/>
+        <path d="M204 74q-10 14 0 28"/><path d="M192 64q-18 24 0 48"/>
+      </g>
+      <g class="haken"><circle cx="166" cy="88" r="18"/><path d="M157 88l6 7 12-13"/></g>
+    </svg>
+    <h2 id="vtitel"></h2>
+    <p id="vtext" role="status"></p>
+    <button type="button" id="suchen" class="haupt">Messgerät suchen</button>
+    <button type="button" id="trennen">Verbindung trennen</button>
+    <details>
+      <summary>Gerät wird nicht gefunden?</summary>
+      <p>Bluetooth an Handy und Messgerät einschalten und die Bosch-App schließen.</p>
+      <button type="button" id="alle">Alle Geräte anzeigen</button>
+      <button type="button" id="kopieren">Protokoll kopieren</button>
+      <pre id="log"></pre>
+    </details>
+    <menu><button id="vzu">Schließen</button></menu>
   </form>
 </dialog>
 <script src="jspdf.min.js"></script>
