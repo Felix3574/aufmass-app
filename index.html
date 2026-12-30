@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aufmaß – Verbindungstest</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 30rem; padding: 1rem; }
+  button { font: inherit; width: 100%; padding: .9rem; margin: .3rem 0; border-radius: .6rem; border: 1px solid #888; }
+  #wert { font-size: 3.5rem; text-align: center; margin: 1rem 0; font-variant-numeric: tabular-nums; }
+  #status { text-align: center; }
+  li { font-size: 1.2rem; }
+  pre { font-size: .75rem; white-space: pre-wrap; word-break: break-all; border: 1px solid #888; border-radius: .6rem; padding: .5rem; }
+</style>
+</head>
+<body>
+<h1>Verbindungstest</h1>
+<button id="verbinden">Messgerät verbinden</button>
+<button id="alle">Gerät nicht dabei? Alle anzeigen</button>
+<p id="status">Nicht verbunden</p>
+<p id="wert">– m</p>
+<ol id="liste" reversed></ol>
+<h2>Protokoll</h2>
+<button id="kopieren">Protokoll kopieren</button>
+<pre id="log"></pre>
+
+<script>
+'use strict';
+// Die beiden bekannten Bosch-Varianten: [Dienst, Merkmal]
+const VARIANTEN = [
+  ['00005301-0000-0041-5253-534f46540000', '00004301-0000-0041-5253-534f46540000'],
+  ['02a6c0d0-0451-4000-b000-fb3210111989', '02a6c0d1-0451-4000-b000-fb3210111989'],
+];
+const SYNC_AN = new Uint8Array([0xc0, 0x55, 0x02, 0x01, 0x00, 0x1a]);
+const $ = id => document.getElementById(id);
+
+const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(' ');
+function log(text) {
+  $('log').textContent += new Date().toLocaleTimeString('de-DE') + '  ' + text + '\n';
+}
+
+// CRC-8, Polynom 0xA6, Startwert 0xAA
+function crc8(bytes) {
+  let c = 0xaa;
+  for (const b of bytes) {
+    c ^= b;
+    for (let i = 0; i < 8; i++) c = c & 0x80 ? ((c << 1) ^ 0xa6) & 0xff : (c << 1) & 0xff;
+  }
+  return c;
+}
+
+// Messwert-Telegramm: C0 55 10 <16 Datenbytes> <CRC>; Wert = float32 LE ab Byte 7, in Metern
+function liesMeter(bytes) {
+  if (bytes.length < 20 || bytes[0] !== 0xc0 || bytes[1] !== 0x55 || bytes[2] !== 0x10) return null;
+  if (crc8(bytes.subarray(0, 19)) !== bytes[19]) { log('Prüfsumme falsch'); return null; }
+  const meter = new DataView(bytes.buffer, bytes.byteOffset).getFloat32(7, true);
+  return Number.isFinite(meter) && meter > 0 ? meter : null;
+}
+
+function empfangen(event) {
+  const v = event.target.value;
+  const bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  log('Empfangen: ' + hex(bytes));
+  const meter = liesMeter(bytes);
+  if (meter === null) return;
+  const text = meter.toLocaleString('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' m';
+  $('wert').textContent = text;
+  const li = document.createElement('li');
+  li.textContent = text;
+  $('liste').prepend(li);
+}
+
+async function findeMerkmal(server) {
+  for (const [dienst, merkmal] of VARIANTEN) {
+    try {
+      const s = await server.getPrimaryService(dienst);
+      const m = await s.getCharacteristic(merkmal);
+      log('Dienst gefunden: ' + dienst);
+      return m;
+    } catch (e) {
+      log('Nicht vorhanden: ' + dienst + ' (' + e.name + ')');
+    }
+  }
+  return null;
+}
+
+let geraet;
+async function verbinden(alleZeigen) {
+  if (!navigator.bluetooth) {
+    $('status').textContent = 'Dieser Browser kann kein Web-Bluetooth. Bitte Chrome auf Android nutzen.';
+    return;
+  }
+  const dienste = VARIANTEN.map(v => v[0]);
+  const optionen = alleZeigen
+    ? { acceptAllDevices: true, optionalServices: dienste }
+    : {
+        filters: [...['Bosch', 'BOSCH', 'PLR', 'PLM', 'GLM'].map(namePrefix => ({ namePrefix })),
+                  ...dienste.map(d => ({ services: [d] }))],
+        optionalServices: dienste,
+      };
+  try {
+    const gewaehlt = await navigator.bluetooth.requestDevice(optionen);
+    if (geraet && geraet.gatt.connected) geraet.gatt.disconnect();
+    geraet = gewaehlt;
+    log('Gerät: ' + geraet.name);
+    $('status').textContent = 'Verbinde …';
+    geraet.addEventListener('gattserverdisconnected', getrennt);
+    const merkmal = await findeMerkmal(await geraet.gatt.connect());
+    if (!merkmal) {
+      $('status').textContent = 'Verbunden, aber unbekanntes Gerät. Bitte Protokoll kopieren und schicken.';
+      return;
+    }
+    merkmal.addEventListener('characteristicvaluechanged', empfangen);
+    await merkmal.startNotifications();
+    await merkmal.writeValue(SYNC_AN);
+    $('status').textContent = 'Verbunden mit ' + geraet.name + '. Jetzt am Gerät messen.';
+  } catch (e) {
+    log('Fehler: ' + e.name + ': ' + e.message);
+    $('status').textContent = 'Nicht verbunden';
+  }
+}
+
+function getrennt() {
+  log('Verbindung getrennt');
+  $('status').textContent = 'Nicht verbunden';
+}
+
+$('verbinden').onclick = () => verbinden(false);
+$('alle').onclick = () => verbinden(true);
+$('kopieren').onclick = () => navigator.clipboard.writeText($('log').textContent);
+</script>
+</body>
+</html>
