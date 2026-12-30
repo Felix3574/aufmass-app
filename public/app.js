@@ -370,7 +370,7 @@ function zeigePanel() {
       taste('+ Fenster', () => neueOeffnung('fenster')),
       taste(r.h == null ? 'Raumhöhe' : `Höhe ${zahl(r.h)}`, () => { ziel = { art: 'hoehe' }; zeigen(); }),
       taste('Notiz', () => { ziel = { art: 'notizwahl', wand: ziel?.art === 'wand' ? ziel.i : null }; zeigen(); })));
-    inhalt.push(h('div', { className: 'reihe breit' }, taste('Steckdosen und Schalter', () => {
+    inhalt.push(h('div', { className: 'reihe breit' }, taste('Wandansicht', () => {
       if (ziel?.art === 'wand') return gehe('wand', { w: ziel.i });
       ziel = { art: 'wandwahl' };
       zeigen();
