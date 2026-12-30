@@ -41,6 +41,17 @@
     </menu>
   </form>
 </dialog>
+<dialog id="sicherung" aria-labelledby="stitel">
+  <form method="dialog">
+    <h2 id="stitel">Sicherung</h2>
+    <p id="sstand"></p>
+    <button type="button" id="steilen" class="haupt">In Google Drive speichern</button>
+    <button type="button" id="sladen">Als Datei herunterladen</button>
+    <button type="button" id="slesen">Sicherung einlesen</button>
+    <input type="file" id="sdatei" accept=".txt,.json,text/plain,application/json" hidden>
+    <menu><button>Schließen</button></menu>
+  </form>
+</dialog>
 <dialog id="auswahl">
   <form method="dialog">
     <h2>PDF erstellen</h2>
@@ -105,5 +116,6 @@
 <script src="wand.js"></script>
 <script src="pdf.js"></script>
 <script src="app.js"></script>
+<script src="sicherung.js"></script>
 </body>
 </html>

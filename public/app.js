@@ -30,12 +30,15 @@ function anpassen(raum) {
   return raum;
 }
 
+// Kennung, damit beim Einlesen einer Sicherung nichts doppelt entsteht
+function neueId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
 let daten;
 try { daten = JSON.parse(localStorage.getItem(SPEICHER)); } catch { /* neu anfangen */ }
 daten ||= { projekte: [] };
 // Das leere Startprojekt der früheren Version nicht anzeigen
 daten.projekte = daten.projekte.filter(p => p.raeume.length || p.name !== 'Projekt 1');
-daten.projekte.forEach(p => p.raeume.forEach(anpassen));
+daten.projekte.forEach(p => { p.id ??= neueId(); p.raeume.forEach(anpassen); });
 
 let ansicht = { seite: 'projekte', p: 0, r: 0 };   // projekte | raeume | neu | zeichnen | raum
 let ziel = null;    // wohin der nächste Messwert geht
@@ -152,7 +155,7 @@ function zeigeProjekte() {
     return eintrag(bild, p.name, anzahlRaeume(p.raeume.length) + (boden ? `, ${zahl(boden)} m²` : ''), () => gehe('raeume', { p: i }));
   });
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Projekt. Lege eins an, zum Beispiel für eine Wohnung oder Baustelle.' }));
-  $('liste').replaceChildren(...liste, h('button', { className: 'link', textContent: 'Verbindungsprobleme?', onclick: zeigeVerbindung }));
+  $('liste').replaceChildren(...liste, h('button', { className: 'link', textContent: 'Sicherung speichern oder einlesen', onclick: () => zeigeSicherung() }));
   $('aktion').replaceChildren(
     h('button', { textContent: 'Als PDF speichern', onclick: () => pdfAuswahl(daten.projekte), disabled: !daten.projekte.some(p => p.raeume.length) }),
     h('button', { className: 'haupt', textContent: 'Neues Projekt', onclick: neuesProjekt }));
@@ -491,7 +494,7 @@ async function neuesProjekt() {
   const name = await frage('Neues Projekt', { wert: 'Projekt ' + (daten.projekte.length + 1) });
   if (!name) return;
   merken();
-  daten.projekte.push({ name, raeume: [] });
+  daten.projekte.push({ id: neueId(), name, raeume: [] });
   speichern();
   gehe('raeume', { p: daten.projekte.length - 1 });
 }
@@ -832,6 +835,7 @@ $('suchen').onclick = () => verbinden(false);
 $('alle').onclick = () => verbinden(true);
 $('trennen').onclick = () => geraet?.gatt.disconnect();
 $('kopieren').onclick = () => navigator.clipboard.writeText($('log').textContent);
+speichern();
 history.replaceState(ansicht, '');
 zeigen();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

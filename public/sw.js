@@ -1,6 +1,6 @@
 // Immer zuerst das Netz, ohne Empfang die zuletzt geladene Version
 const CACHE = 'aufmass';
-const DATEIEN = ['./', 'app.css', 'ble.js', 'plan.js', 'app.js', 'pdf.js', 'wand.js', 'jspdf.min.js', 'manifest.webmanifest', 'icon.svg'];
+const DATEIEN = ['./', 'app.css', 'ble.js', 'plan.js', 'app.js', 'sicherung.js', 'pdf.js', 'wand.js', 'jspdf.min.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN))));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
