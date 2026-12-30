@@ -24,6 +24,7 @@ header button { background: none; border: 0; }
 
 main { flex: 1; min-height: 0; }
 #liste { overflow-y: auto; padding: 12px; }
+#liste h1 { margin: 4px 12px 10px; font-size: 1.5rem; }
 .eintrag { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--kante); border-radius: 0; padding: 14px 12px; }
 .eintrag:first-of-type { border-radius: 14px 14px 0 0; }
 .eintrag:last-of-type { border-radius: 0 0 14px 14px; border-bottom: 0; }

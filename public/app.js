@@ -161,7 +161,7 @@ function zeigeProjekte() {
     return eintrag(bild, p.name, anzahlRaeume(p.raeume.length) + (boden ? `, ${zahl(boden)} m²` : ''), () => gehe('raeume', { p: i }));
   });
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Projekt. Lege eins an, zum Beispiel für eine Wohnung oder Baustelle.' }));
-  $('liste').replaceChildren(...liste, h('button', { className: 'link', textContent: 'Sicherung speichern oder einlesen', onclick: () => zeigeSicherung() }));
+  $('liste').replaceChildren(h('h1', { textContent: 'Projekte' }), h('div', {}, ...liste), h('button', { className: 'link', textContent: 'Sicherung speichern oder einlesen', onclick: () => zeigeSicherung() }));
   $('aktion').replaceChildren(
     h('button', { textContent: 'Als PDF speichern', onclick: () => pdfAuswahl(daten.projekte), disabled: !daten.projekte.some(p => p.raeume.length) }),
     h('button', { className: 'haupt', textContent: 'Neues Projekt', onclick: neuesProjekt }));
@@ -174,7 +174,7 @@ function zeigeRaeume() {
     return eintrag(miniatur(null, r), r.name, details, () => gehe('raum', { r: i }));
   });
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Raum in diesem Projekt.' }));
-  $('liste').replaceChildren(...liste, h('button', { className: 'link', textContent: 'Projekt löschen', onclick: projektLoeschen }));
+  $('liste').replaceChildren(h('div', {}, ...liste), h('button', { className: 'link', textContent: 'Projekt löschen', onclick: projektLoeschen }));
   $('aktion').replaceChildren(
     h('button', { textContent: 'Als PDF speichern', onclick: () => pdfAuswahl([projekt()]), disabled: !projekt().raeume.length }),
     h('button', { className: 'haupt', textContent: 'Raum hinzufügen', onclick: () => gehe('neu') }));
