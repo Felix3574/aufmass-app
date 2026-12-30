@@ -1,0 +1,6 @@
+{
+  "name": "aufmass-app",
+  "compatibility_date": "2026-12-01",
+  // Nur der Ordner public/ wird ausgeliefert
+  "assets": { "directory": "./public" }
+}
