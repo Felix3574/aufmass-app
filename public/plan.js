@@ -71,6 +71,16 @@ function rahmen(g) {
 }
 const markenOrt = (g, m) => { const r = rahmen(g); return [r.x + m.x * r.b, r.y + m.y * r.h]; };
 
+// Drehpunkt, Gegenseite und offenes Türblatt. "links" und "innen" von innen gesehen.
+function tuerLage(raum, g, o) {
+  const { von, bis, ux, uy, breite } = lage(raum, g, o);
+  const dreh = o.anschlag === 'r' ? bis : von, ende = o.anschlag === 'r' ? von : bis;
+  const richtung = (Math.sign(umlauf(g.punkte)) || 1) * (o.richtung === 'aussen' ? -1 : 1);
+  const auf = [dreh[0] - uy * richtung * breite, dreh[1] + ux * richtung * breite];
+  const bogen = (auf[0] - dreh[0]) * (ende[1] - dreh[1]) - (auf[1] - dreh[1]) * (ende[0] - dreh[0]) > 0 ? 1 : 0;
+  return { dreh, ende, auf, bogen, breite };
+}
+
 function element(name, attribute, text) {
   const e = document.createElementNS('http://www.w3.org/2000/svg', name);
   for (const [k, v] of Object.entries(attribute)) e.setAttribute(k, v);
@@ -84,7 +94,9 @@ const strecke = (a, b, klasse, dicke) => element('line', { x1: a[0], y1: a[1], x
 // u = Meter je Bildpunkt, damit Schrift und Linien immer gleich groß erscheinen.
 function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {
   const g = loese(raum);
-  const xs = g.punkte.map(p => p[0]), ys = g.punkte.map(p => p[1]);
+  // Nach außen öffnende Türen brauchen auch Platz
+  const ecken = [...g.punkte, ...(raum.oeffnungen ?? []).filter(o => o.typ === 'tuer' && o.richtung === 'aussen').map(o => tuerLage(raum, g, o).auf)];
+  const xs = ecken.map(p => p[0]), ys = ecken.map(p => p[1]);
   const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
   const rand = klein ? 4 : 48;
   const u = Math.max(bw / (breite - 2 * rand), bh / (hoehe - 2 * rand));
@@ -124,7 +136,7 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {
   });
 
   raum.oeffnungen.forEach((o, j) => {
-    const { von, bis, ux, uy, breite: w } = lage(raum, g, o);
+    const { von, bis, ux, uy } = lage(raum, g, o);
     const gewaehlt = ziel?.art === 'oeff' && ziel.j === j ? ' wahl' : '';
     const ix = -uy * sinn, iy = ux * sinn;   // nach innen
     svg.append(strecke(von, bis, 'luecke', (klein ? 3 : 9) * u));
@@ -133,8 +145,8 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {
         svg.append(strecke([von[0] + ix * d * u, von[1] + iy * d * u], [bis[0] + ix * d * u, bis[1] + iy * d * u], 'fenster' + gewaehlt, (gewaehlt ? 3 : 1.5) * u));
       }
     } else {
-      const auf = [von[0] + ix * w, von[1] + iy * w];
-      svg.append(element('path', { d: `M${von} L${auf} A${w} ${w} 0 0 ${sinn > 0 ? 0 : 1} ${bis}`, class: 'tuer' + gewaehlt, 'stroke-width': (gewaehlt ? 3 : 1.5) * u }));
+      const t = tuerLage(raum, g, o);
+      svg.append(element('path', { d: `M${t.dreh} L${t.auf} A${t.breite} ${t.breite} 0 0 ${t.bogen} ${t.ende}`, class: 'tuer' + gewaehlt, 'stroke-width': (gewaehlt ? 3 : 1.5) * u }));
     }
   });
   // Steckdosen (Punkt) und Schalter (Quadrat) an ihrer Wand

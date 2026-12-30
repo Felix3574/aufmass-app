@@ -29,6 +29,8 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null }) {
     const h = Math.min(o.h, H - o.br);
     rechteck(ab, H - o.br - h, b, h, o.typ, 2);
     schrift(ab + b / 2, H - o.br - h / 2, o.typ === 'tuer' ? 'Tür' : 'Fenster', 'grau', 12);
+    // Türgriff sitzt gegenüber dem Band
+    if (o.typ === 'tuer') svg.append(element('circle', { cx: o.anschlag === 'r' ? ab + 0.1 : ab + b - 0.1, cy: H - Math.min(1.05, h / 2), r: 3.5 * u, class: 'loch' }));
   }
 
   raum.elemente.forEach((el, k) => {

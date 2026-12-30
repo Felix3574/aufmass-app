@@ -345,6 +345,12 @@ function zeigePanel() {
       }, h('small', { textContent: NAMEN[feld] }), h('b', { textContent: zahl(wert) }));
     });
     inhalt.push(h('div', { className: 'reihe felder' }, ...felder));
+    if (o.typ === 'tuer') {
+      const wechsle = (feld, a, b) => () => { merken(); o[feld] = o[feld] === b ? a : b; speichern(); zeigen(); };
+      inhalt.push(h('div', { className: 'reihe' },
+        taste(o.anschlag === 'r' ? '⇄ Band rechts' : '⇄ Band links', wechsle('anschlag', 'l', 'r')),
+        taste(o.richtung === 'aussen' ? '⇅ Öffnet nach außen' : '⇅ Öffnet nach innen', wechsle('richtung', 'innen', 'aussen'))));
+    }
     inhalt.push(h('div', { className: 'reihe' },
       taste('Entfernen', () => { merken(); r.oeffnungen.splice(ziel.j, 1); ziel = null; speichern(); zeigen(); }, { className: 'gefahr' }),
       taste('Fertig', () => { waehleOffene(0); zeigen(); }, { className: 'haupt' })));
@@ -749,6 +755,8 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro }) {
             const m = feld => zahl(o[feld]) + (o.gemessen[feld] ? '' : ' *');
             return [`${NAMEN[o.typ]} in ${buchstabe(o.wand)}`, m('b'), m('h'), o.typ === 'fenster' ? m('br') : '–', zahl(lage(r, k, o).ab) + (o.gemessen.a ? '' : ' *')];
           }), [3, 2, 2, 2, 3]);
+          const tueren = r.oeffnungen.filter(o => o.typ === 'tuer');
+          if (tueren.length) pdf.tabelle(['Tür', 'Anschlag (von innen gesehen)'], tueren.map(o => ['in ' + buchstabe(o.wand), tuerText(o)]), [1, 4]);
         }
       }
       if (notizen) {
@@ -787,6 +795,10 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro }) {
 
 // Kästchen je Projekt und Raum; das Projekt-Kästchen schaltet alle seine Räume
 const k_laenge = (raum, w) => loese(raum).laengen[w];
+
+// Bezeichnung nach DIN: Blick von der Seite, zu der die Tür aufgeht
+const dinSeite = o => (o.anschlag === 'r') !== (o.richtung === 'aussen') ? 'DIN rechts' : 'DIN links';
+const tuerText = o => `Band ${o.anschlag === 'r' ? 'rechts' : 'links'}, nach ${o.richtung === 'aussen' ? 'außen' : 'innen'} (${dinSeite(o)})`;
 
 function pdfAuswahl(projekte) {
   const kasten = (text, klasse) => {
