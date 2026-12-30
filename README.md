@@ -1,11 +1,11 @@
 # aufmass-app
 
 Web-App, die Messwerte von einem Bosch-Laser-Entfernungsmesser per Bluetooth empfängt.
-Stand: Projekte und Räume, Grundriss passt sich den Messwerten an, Türen, Fenster, Raumhöhe, Wandflächen, Notizen und Markierungen, Wandansicht mit Steckdosen und Schaltern, Abgleich über Google Drive (`public/sync.js`), Sicherung als Datei, PDF-Download (jsPDF, MIT, `public/jspdf.min.js`). Lässt sich in Chrome als App installieren.
+Stand: Projekte und Räume, Grundriss passt sich den Messwerten an, Türen, Fenster, Raumhöhe, Wandflächen, Notizen und Markierungen, Wandansicht mit Steckdosen und Schaltern, Abgleich über Google Drive (`docs/sync.js`), Sicherung als Datei, PDF-Download (jsPDF, MIT, `docs/jspdf.min.js`). Lässt sich in Chrome als App installieren.
 
 ## Ausprobieren
 
-1. Die Seite läuft über Cloudflare (`wrangler.jsonc`); jeder Push auf `main` stellt `public/` neu bereit.
+1. Die Seite läuft über GitHub Pages (Branch `main`, Ordner `/docs`).
 2. Auf dem Android-Handy in Chrome öffnen. Bluetooth einschalten, Bosch-App schließen.
 3. Am Messgerät Bluetooth einschalten, auf „Messgerät verbinden“ tippen, messen.
 4. Kommt kein Wert an: „Protokoll kopieren“ und den Text schicken.
