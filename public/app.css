@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
-  --tinte: #14211e; --leise: #5f6f6a; --grund: #eef2f1; --weiss: #fff;
-  --gruen: #0e4f45; --laser: #e0302b; --fenster: #1f6fb8; --kante: #d3ddda;
+  --tinte: #17202b; --leise: #5d6977; --grund: #edf0f4; --weiss: #fff;
+  --haupt: #2b3a4d; --laser: #e0302b; --fenster: #2b7bc9; --kante: #d4dae2;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -11,14 +11,14 @@ button, input { font: inherit; color: inherit; }
 button { border: 1px solid var(--kante); background: var(--weiss); border-radius: 10px; min-height: 44px; padding: 0 14px; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--laser); outline-offset: 2px; }
 button:disabled { opacity: .4; }
-.haupt { background: var(--gruen); border-color: var(--gruen); color: #fff; font-weight: 600; }
+.haupt { background: var(--haupt); border-color: var(--haupt); color: #fff; font-weight: 600; }
 
-header { display: flex; align-items: center; gap: 4px; background: var(--gruen); color: #fff; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); }
+header { display: flex; align-items: center; gap: 4px; background: var(--haupt); color: #fff; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); }
 header button { background: none; border: 0; }
 #zurueck { font-size: 2rem; line-height: 1; padding: 0 10px 4px; }
 #titel { flex: 1; min-width: 0; text-align: left; font-size: 1.2rem; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px; }
 #verbinden { display: flex; align-items: center; gap: 8px; background: rgb(255 255 255 / .12); border-radius: 22px; font-size: .9rem; }
-#verbinden i { width: 9px; height: 9px; border-radius: 50%; background: #9db5af; }
+#verbinden i { width: 9px; height: 9px; border-radius: 50%; background: #97a6b8; }
 #verbinden.an i { background: #6ee787; }
 #verbinden.sucht i { background: #ffd33d; }
 
@@ -47,11 +47,11 @@ footer button { flex: 1; min-height: 52px; }
 #kennzahlen div { flex: 1 1 auto; padding: 6px 8px; }
 #kennzahlen small { display: block; color: var(--leise); font-size: .75rem; }
 #kennzahlen b { font-size: .95rem; white-space: nowrap; }
-#flaeche { flex: 1; min-height: 0; position: relative; background: var(--weiss) radial-gradient(circle, #c9d5d1 1px, transparent 1.2px) 0 0 / 20px 20px; }
+#flaeche { flex: 1; min-height: 0; position: relative; background: var(--weiss) radial-gradient(circle, #c8d0da 1px, transparent 1.2px) 0 0 / 20px 20px; }
 #blatt { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
 #undo { position: absolute; right: 8px; bottom: 8px; font-size: .85rem; min-height: 38px; }
 
-#panel { background: var(--weiss); border-top: 1px solid var(--kante); border-radius: 18px 18px 0 0; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -4px 18px rgb(20 33 30 / .08); }
+#panel { background: var(--weiss); border-top: 1px solid var(--kante); border-radius: 18px 18px 0 0; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -4px 18px rgb(23 32 43 / .08); }
 .reihe { display: flex; gap: 8px; margin-top: 8px; }
 .reihe button { flex: 1; min-width: 0; padding: 0 6px; font-size: .9rem; }
 .anzeige { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -67,7 +67,7 @@ footer button { flex: 1; min-height: 52px; }
 
 #toast { position: fixed; left: 12px; right: 12px; top: 68px; margin: auto; max-width: 30rem; background: var(--tinte); color: #fff; border-radius: 10px; padding: 10px 14px; font-size: .9rem; z-index: 2; pointer-events: none; }
 dialog { border: 0; border-radius: 18px; padding: 20px; width: min(22rem, 92vw); color: var(--tinte); }
-dialog::backdrop { background: rgb(20 33 30 / .45); }
+dialog::backdrop { background: rgb(23 32 43 / .45); }
 dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }
 dialog input { width: 100%; min-height: 48px; border: 1px solid var(--kante); border-radius: 10px; padding: 0 12px; font-size: 1.3rem; }
 dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; margin: 16px 0 0; }
@@ -75,16 +75,16 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 pre { max-height: 30dvh; overflow: auto; font-size: .7rem; white-space: pre-wrap; word-break: break-all; }
 
 /* Zeichnung, auch im PDF */
-.boden { fill: #e9f1ee; }
+.boden { fill: #e8edf3; }
 .wand { stroke: var(--tinte); stroke-linecap: square; }
 .wand.wahl { stroke: var(--laser); }
 .luecke { stroke: #fff; }
 .tuer { stroke: var(--tinte); fill: none; }
 .fenster { stroke: var(--fenster); fill: none; }
 .wahl.tuer, .wahl.fenster { stroke: var(--laser); }
-.mass { stroke: #7d8d88; }
+.mass { stroke: #78879a; }
 svg text { fill: var(--tinte); text-anchor: middle; dominant-baseline: central; font-weight: 600; }
-svg text.grau { fill: #83918d; font-weight: 400; }
+svg text.grau { fill: #7f8b99; font-weight: 400; }
 svg text.wahl { fill: var(--laser); }
 
 #druck { display: none; }
@@ -95,8 +95,8 @@ svg text.wahl { fill: var(--laser); }
   #druck { display: block; }
   #druck section { break-after: page; }
   #druck section:last-child { break-after: auto; }
-  #druck h1 { font-size: 17pt; margin: 0; color: var(--gruen); }
-  #druck h1 + p { margin: 0 0 5mm; color: var(--leise); border-bottom: 2px solid var(--gruen); padding-bottom: 3mm; }
+  #druck h1 { font-size: 17pt; margin: 0; color: var(--haupt); }
+  #druck h1 + p { margin: 0 0 5mm; color: var(--leise); border-bottom: 2px solid var(--haupt); padding-bottom: 3mm; }
   #druck svg { width: 100%; height: auto; max-height: 115mm; }
   #druck table { border-collapse: collapse; width: 100%; margin-top: 5mm; break-inside: avoid; }
   #druck td, #druck th { border-bottom: 1px solid var(--kante); padding: 1.4mm 2mm; text-align: left; }

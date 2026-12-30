@@ -283,7 +283,7 @@ function freiblatt() {
   svg.replaceChildren();
   ecken.forEach((e, i) => {
     if (i) svg.append(strecke(ecken[i - 1], e, 'wand', 0.08));
-    svg.append(element('circle', { cx: e[0], cy: e[1], r: i ? 0.1 : 0.28, fill: i ? '#14211e' : '#e0302b' }));
+    svg.append(element('circle', { cx: e[0], cy: e[1], r: i ? 0.1 : 0.28, fill: i ? '#17202b' : '#e0302b' }));
   });
   $('panel').replaceChildren(h('div', { className: 'anzeige' }, h('span', { textContent: ecken.length < 3 ? 'Wände ziehen oder Ecken antippen' : 'Weiter bis zum roten Startpunkt' })));
   $('undo').disabled = !ecken.length;
