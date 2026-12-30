@@ -22,7 +22,8 @@ function anpassen(raum) {
   raum.notiz ??= '';
   raum.wandnotizen ??= [];
   raum.marken ??= [];
-  if (umlauf(raum.punkte) < 0 && !raum.oeffnungen.length && !raum.wandnotizen.length) {
+  raum.elemente ??= [];
+  if (umlauf(raum.punkte) < 0 && !raum.oeffnungen.length && !raum.wandnotizen.length && !raum.elemente.length) {
     raum.punkte = [raum.punkte[0], ...raum.punkte.slice(1).reverse()];
     raum.masse = [...raum.masse].reverse();
   }
@@ -119,6 +120,7 @@ function gehe(seite, werte = {}, ersetzen = false) {
   ansicht = { ...ansicht, ...werte, seite };
   history[ersetzen ? 'replaceState' : 'pushState'](ansicht, '');
   if (seite === 'raum') { ziel = null; waehleOffene(0); }
+  if (seite === 'wand') ziel = null;
   if (seite === 'zeichnen') ecken = [];
   zeigen();
 }
@@ -194,13 +196,17 @@ function waehleOffene(von) {
 
 function zielWert() {
   const r = raum();
+  if (ziel.art === 'elem') {
+    const el = r.elemente[ziel.k], L = loese(r).laengen[el.wand];
+    return ziel.feld === 'y' ? el.y : ziel.feld === 'l' ? mitteX(el, L) : L - mitteX(el, L);
+  }
   if (ziel.art === 'wand') return r.masse[ziel.i];
   if (ziel.art === 'hoehe') return r.h;
   const o = r.oeffnungen[ziel.j];
   return ziel.feld === 'a' ? lage(r, loese(r), o).ab : o[ziel.feld];
 }
 
-const nimmtMass = () => ['wand', 'hoehe', 'oeff'].includes(ziel?.art);
+const nimmtMass = () => ['raum', 'wand'].includes(ansicht.seite) && ['wand', 'hoehe', 'oeff', 'elem'].includes(ziel?.art);
 
 async function wandNotiz(i) {
   const r = raum();
@@ -236,15 +242,23 @@ function markeSetzen(q) {
 }
 
 function setzeWert(wert) {
-  if (ansicht.seite !== 'raum' || !nimmtMass()) return;
+  if (!nimmtMass()) return;
   merken();
   const r = raum();
-  if (ziel.art === 'wand') {
+  if (ziel.art === 'elem') {
+    const el = r.elemente[ziel.k];
+    if (ziel.feld === 'y') { el.y = wert; el.gemessen.y = true; }
+    else {
+      el.x = wert; el.von = ziel.feld; el.gemessen.x = true;
+      // Nach dem seitlichen Abstand gleich die Höhe
+      if (!el.gemessen.y) ziel = { ...ziel, feld: 'y' };
+    }
+  } else if (ziel.art === 'wand') {
     r.masse[ziel.i] = wert;
     if (wert != null) waehleOffene(ziel.i + 1);
   } else if (ziel.art === 'hoehe') {
     r.h = wert;
-    if (wert != null) waehleOffene(0);
+    if (wert != null) { if (ansicht.seite === 'raum') waehleOffene(0); else ziel = null; }
   } else {
     const o = r.oeffnungen[ziel.j];
     o[ziel.feld] = wert;
@@ -258,15 +272,15 @@ function setzeWert(wert) {
 
 function neuerMesswert(meter) {
   letzterWert = meter;
-  if (ansicht.seite === 'raum' && nimmtMass() && !$('dialog').open) setzeWert(meter);
+  if (nimmtMass() && !$('dialog').open) setzeWert(meter);
   else toast(`Gemessen: ${zahl(meter, 3)} m. Zum Eintragen einen Raum öffnen und ein Feld antippen.`);
 }
 
 async function tippeWert() {
   const alt = zielWert();
-  const text = await frage('Maß in Metern', { wert: alt == null ? '' : String(+alt.toFixed(3)).replace('.', ','), zahlen: true, text: ziel.art === 'oeff' ? '' : 'Leer lassen, um das Maß zu entfernen.' });
+  const text = await frage('Maß in Metern', { wert: alt == null ? '' : String(+alt.toFixed(3)).replace('.', ','), zahlen: true, text: ['oeff', 'elem'].includes(ziel.art) ? '' : 'Leer lassen, um das Maß zu entfernen.' });
   if (text === null) return;
-  if (text === '') { if (ziel.art !== 'oeff') setzeWert(null); return; }
+  if (text === '') { if (!['oeff', 'elem'].includes(ziel.art)) setzeWert(null); return; }
   const meter = Number(text.replace(',', '.'));
   if (meter > 0 || (meter === 0 && ['a', 'br'].includes(ziel.feld))) setzeWert(meter);
   else toast('Bitte eine Zahl eingeben, zum Beispiel 3,45.');
@@ -304,6 +318,9 @@ function zeigePanel() {
       taste('Ganzer Raum', raumNotiz),
       taste('Stelle markieren', () => { ziel = { art: 'setzen' }; zeigen(); })));
     inhalt.push(h('div', { className: 'reihe' }, taste('Abbrechen', () => { waehleOffene(0); zeigen(); })));
+  } else if (ziel?.art === 'wandwahl') {
+    inhalt.push(kopf('Welche Wand?', 'Tippe in der Zeichnung auf eine Wand'));
+    inhalt.push(h('div', { className: 'reihe' }, taste('Abbrechen', () => { waehleOffene(0); zeigen(); })));
   } else if (ziel?.art === 'setzen') {
     inhalt.push(kopf('Stelle markieren', 'Tippe in die Zeichnung, zum Beispiel wo ein Kabel verläuft'));
     inhalt.push(h('div', { className: 'reihe' }, taste('Abbrechen', () => { waehleOffene(0); zeigen(); })));
@@ -338,6 +355,11 @@ function zeigePanel() {
       taste('+ Fenster', () => neueOeffnung('fenster')),
       taste(r.h == null ? 'Raumhöhe' : `Höhe ${zahl(r.h)}`, () => { ziel = { art: 'hoehe' }; zeigen(); }),
       taste('Notiz', () => { ziel = { art: 'notizwahl', wand: ziel?.art === 'wand' ? ziel.i : null }; zeigen(); })));
+    inhalt.push(h('div', { className: 'reihe breit' }, taste('Steckdosen und Schalter', () => {
+      if (ziel?.art === 'wand') return gehe('wand', { w: ziel.i });
+      ziel = { art: 'wandwahl' };
+      zeigen();
+    })));
   }
   panel.replaceChildren(...inhalt.filter(Boolean));
 }
@@ -359,6 +381,7 @@ function warnung(raumdaten) {
 let letzteWarnung = '';
 function zeichneRaum() {
   if (ansicht.seite === 'zeichnen') return freiblatt();
+  if (ansicht.seite === 'wand') return void wandansicht($('blatt'), raum(), ansicht.w, { ...groesse(), ziel });
   grundriss($('blatt'), raum(), { ...groesse(), ziel });
 }
 
@@ -374,13 +397,73 @@ function freiblatt() {
   $('undo').disabled = !ecken.length;
 }
 
+// ---- Wandansicht ----
+function bauteilBei(q) {
+  const r = raum(), L = loese(r).laengen[ansicht.w], H = r.h ?? 2.5, px = 1 / $('blatt').getScreenCTM().a;
+  let index = -1, weite = 26 * px;
+  r.elemente.forEach((el, k) => {
+    if (el.wand !== ansicht.w) return;
+    const halb = el.anzahl * Math.max(RAHMEN, 16 * px) / 2;
+    const d = Math.hypot(Math.max(0, Math.abs(q[0] - mitteX(el, L)) - halb), q[1] - (H - el.y));
+    if (d < weite) { weite = d; index = k; }
+  });
+  return index;
+}
+
+function neuesBauteil(typ) {
+  const r = raum(), L = loese(r).laengen[ansicht.w];
+  const belegt = r.elemente.filter(el => el.wand === ansicht.w).length;
+  merken();
+  r.elemente.push({ typ, wand: ansicht.w, von: 'l', x: Math.round(L * ((belegt % 5) + 1) / 6 * 100) / 100, y: BAUTEILE[typ].y, anzahl: 1, gemessen: { x: false, y: false } });
+  ziel = { art: 'elem', k: r.elemente.length - 1, feld: 'l' };
+  speichern();
+  zeigen();
+}
+
+function zeigeWandPanel() {
+  const r = raum(), L = loese(r).laengen[ansicht.w];
+  const taste = (text, aktion, attribute = {}) => h('button', { textContent: text, onclick: aktion, ...attribute });
+  const wertTaste = () => h('button', { className: 'wert', onclick: tippeWert, textContent: zielWert() == null ? '– m' : zahl(zielWert()) + ' m' });
+  const kopf = (name, hinweis, rechts) => h('div', { className: 'anzeige' }, h('span', { textContent: name }, h('small', { textContent: hinweis })), rechts);
+  const inhalt = [];
+  if (ziel?.art === 'elem') {
+    const el = r.elemente[ziel.k];
+    inhalt.push(kopf(`${BAUTEILE[el.typ].name} ${ziel.k + 1}`, 'Bis zur Mitte messen', wertTaste()));
+    const links = mitteX(el, L);
+    inhalt.push(h('div', { className: 'reihe felder' }, ...[['l', 'Von links', links, el.gemessen.x && el.von === 'l'], ['r', 'Von rechts', L - links, el.gemessen.x && el.von === 'r'], ['y', 'Höhe', el.y, el.gemessen.y]]
+      .map(([feld, name, wert, gemessen]) => h('button', { className: [ziel.feld === feld ? 'aktiv' : '', gemessen ? '' : 'schaetz'].join(' '), onclick: () => { ziel = { ...ziel, feld }; zeigen(); } },
+        h('small', { textContent: name }), h('b', { textContent: zahl(wert) })))));
+    const mehr = d => () => { merken(); el.anzahl = Math.max(1, Math.min(5, el.anzahl + d)); speichern(); zeigen(); };
+    inhalt.push(h('div', { className: 'reihe' },
+      taste('−', mehr(-1), { ariaLabel: 'Weniger Einsätze', disabled: el.anzahl === 1 }),
+      taste(`${el.anzahl}-fach`, () => {}, { disabled: true }),
+      taste('+', mehr(1), { ariaLabel: 'Mehr Einsätze', disabled: el.anzahl === 5 }),
+      taste('Entfernen', () => { merken(); r.elemente.splice(ziel.k, 1); ziel = null; speichern(); zeigen(); }, { className: 'gefahr' }),
+      taste('Fertig', () => { ziel = null; zeigen(); }, { className: 'haupt' })));
+  } else {
+    if (ziel?.art === 'hoehe') inhalt.push(kopf('Raumhöhe', 'Vom Boden zur Decke messen', wertTaste()));
+    else inhalt.push(kopf('Blick auf die Wand', 'Hinzufügen, dann verschieben oder messen'));
+    inhalt.push(h('div', { className: 'reihe breit' },
+      taste('+ Steckdose', () => neuesBauteil('steckdose'), { className: 'haupt' }),
+      taste('+ Schalter', () => neuesBauteil('schalter'), { className: 'haupt' })));
+    if (r.h == null) inhalt.push(h('div', { className: 'reihe' }, taste('Raumhöhe messen', () => { ziel = { art: 'hoehe' }; zeigen(); })));
+  }
+  $('panel').replaceChildren(...inhalt);
+}
+
+function zeigeWand() {
+  zeigeWandPanel();
+  zeichneRaum();
+  $('undo').disabled = !verlauf.length;
+}
+
 // ---- Seitenaufbau ----
 function zeigen() {
-  if (['raeume', 'neu', 'zeichnen', 'raum'].includes(ansicht.seite) && !projekt()) ansicht.seite = 'projekte';
-  if (ansicht.seite === 'raum' && !raum()) ansicht.seite = 'raeume';
-  const s = ansicht.seite, editor = s === 'raum' || s === 'zeichnen';
+  if (['raeume', 'neu', 'zeichnen', 'raum', 'wand'].includes(ansicht.seite) && !projekt()) ansicht.seite = 'projekte';
+  if (['raum', 'wand'].includes(ansicht.seite) && !raum()) ansicht.seite = 'raeume';
+  const s = ansicht.seite, editor = ['raum', 'zeichnen', 'wand'].includes(s);
   $('zurueck').hidden = s === 'projekte';
-  $('titel').textContent = { projekte: 'Aufmaß', raeume: projekt()?.name, neu: 'Neuer Raum', zeichnen: 'Raum zeichnen', raum: raum()?.name }[s];
+  $('titel').textContent = { projekte: 'Aufmaß', raeume: projekt()?.name, neu: 'Neuer Raum', zeichnen: 'Raum zeichnen', raum: raum()?.name, wand: `Wand ${buchstabe(ansicht.w ?? 0)}, ${raum()?.name}` }[s];
   $('liste').hidden = editor;
   $('editor').hidden = !editor;
   $('kennzahlen').hidden = s !== 'raum';
@@ -390,6 +473,7 @@ function zeigen() {
   else if (s === 'raeume') zeigeRaeume();
   else if (s === 'neu') zeigeVorlagen();
   else if (s === 'zeichnen') freiblatt();
+  else if (s === 'wand') zeigeWand();
   else {
     zeigeKennzahlen();
     zeigePanel();
@@ -400,7 +484,7 @@ function zeigen() {
     letzteWarnung = w;
   }
 }
-new ResizeObserver(() => { if (ansicht.seite === 'raum' && raum()) zeichneRaum(); }).observe($('flaeche'));
+new ResizeObserver(() => { if (['raum', 'wand'].includes(ansicht.seite) && raum()) zeichneRaum(); }).observe($('flaeche'));
 
 // ---- Aktionen ----
 async function neuesProjekt() {
@@ -452,7 +536,8 @@ $('undo').onclick = () => {
   if (!verlauf.length) return;
   daten = JSON.parse(verlauf.pop());
   speichern();
-  if (raum()) waehleOffene(0);
+  if (ansicht.seite === 'wand') ziel = null;
+  else if (raum()) waehleOffene(0);
   zeigen();
 };
 
@@ -550,6 +635,14 @@ $('blatt').addEventListener('pointerdown', e => {
   $('blatt').setPointerCapture(e.pointerId);
   const q = blattPunkt(e);
   spur = { id: e.pointerId, x: e.clientX, y: e.clientY, punkte: [q], schieben: null, bewegt: false };
+  if (ansicht.seite === 'wand') {
+    const k = bauteilBei(q);
+    if (k >= 0) {
+      const el = raum().elemente[k], L = loese(raum()).laengen[el.wand];
+      spur.schieben = { bauteil: k, x: mitteX(el, L), y: el.y, vorher: JSON.stringify(daten) };
+    }
+    return;
+  }
   if (ansicht.seite !== 'raum') return;
   const t = treffer(q);
   if (t?.art === 'marke' && ziel?.art !== 'setzen') spur.schieben = { k: t.k, vorher: JSON.stringify(daten) };
@@ -567,6 +660,17 @@ $('blatt').addEventListener('pointermove', e => {
     let vorschau = $('vorschau');
     if (!vorschau) $('blatt').append(vorschau = element('polyline', { id: 'vorschau', fill: 'none', stroke: '#e0302b', 'stroke-width': 0.08 }));
     vorschau.setAttribute('points', spur.punkte.join(' '));
+  } else if (spur.schieben?.bauteil != null && spur.bewegt) {
+    // Steckdose oder Schalter auf der Wand verschieben
+    const s = spur.schieben, r = raum(), el = r.elemente[s.bauteil], start = spur.punkte[0];
+    const L = loese(r).laengen[el.wand], H = r.h ?? 2.5, runde = v => Math.round(v * 100) / 100;
+    const x = Math.max(0, Math.min(L, s.x + q[0] - start[0]));
+    el.x = runde(el.von === 'r' ? L - x : x);
+    el.y = runde(Math.max(0, Math.min(H, s.y - (q[1] - start[1]))));
+    el.gemessen = { x: false, y: false };
+    ziel = { art: 'elem', k: s.bauteil, feld: el.von };
+    zeichneRaum();
+    zeigeWandPanel();
   } else if (spur.schieben?.k != null && spur.bewegt) {
     const m = raum().marken[spur.schieben.k], box = rahmen(loese(raum()));
     m.x = (q[0] - box.x) / box.b;
@@ -598,9 +702,15 @@ $('blatt').addEventListener('pointerup', e => {
     verlauf.push(schieben.vorher);
     speichern();
     zeigen();
+  } else if (!bewegt && ansicht.seite === 'wand') {
+    const k = bauteilBei(start);
+    ziel = k >= 0 ? { art: 'elem', k, feld: raum().elemente[k].von } : null;
+    zeigen();
   } else if (!bewegt) {
     if (ziel?.art === 'setzen') return markeSetzen(start);
-    ziel = treffer(start);
+    const neu = treffer(start);
+    if (ziel?.art === 'wandwahl') return neu?.art === 'wand' ? gehe('wand', { w: neu.i }) : undefined;
+    ziel = neu;
     zeigen();
   }
 });
@@ -608,7 +718,7 @@ $('blatt').addEventListener('pointercancel', () => { spur = null; $('vorschau')?
 
 // ---- PDF ----
 // auswahl: [{ p: Projekt, raeume: [...] }]
-function pdfAufbauen(auswahl, { tabellen, notizen }) {
+function pdfAufbauen(auswahl, { tabellen, notizen, elektro }) {
   const datum = new Date().toLocaleDateString('de-DE');
   const wert = (x, einheit) => x == null ? '–' : `${zahl(x)} ${einheit}`;
   const pdf = neuesPdf();
@@ -622,7 +732,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen }) {
     }
     for (const r of raeume) {
       const k = kennzahlen(r), svg = element('svg', {});
-      grundriss(svg, notizen ? r : { ...r, marken: [], wandnotizen: [] }, { breite: 560, hoehe: 400 });
+      grundriss(svg, { ...r, ...(notizen ? {} : { marken: [], wandnotizen: [] }), ...(elektro ? {} : { elemente: [] }) }, { breite: 560, hoehe: 400 });
       pdf.seite(r.name, `${p.name}, ${datum}`);
       pdf.plan(svg, 560 / 400, 140);
       pdf.tabelle(['Bodenfläche', 'Wandfläche', 'Umfang', 'Raumhöhe', 'Raumvolumen'],
@@ -651,12 +761,30 @@ function pdfAufbauen(auswahl, { tabellen, notizen }) {
         r.oeffnungen.length && tabellen ? '* Standard- oder geschätzter Wert, nicht gemessen.' : '',
         r.oeffnungen.some(o => !o.gemessen.b || !o.gemessen.h) && !tabellen ? 'Dabei wurden auch Standardmaße verwendet.' : '',
         warnung(r)].filter(Boolean).join(' '));
+      // Je Wand mit Steckdosen oder Schaltern eine eigene Seite
+      if (!elektro) continue;
+      r.masse.forEach((_, w) => {
+        const teile = r.elemente.map((el, k) => ({ el, k })).filter(t => t.el.wand === w);
+        if (!teile.length) return;
+        const bild = element('svg', {});
+        wandansicht(bild, r, w, { breite: 560, hoehe: 340 });
+        pdf.seite(`${r.name}, Wand ${buchstabe(w)}`, `${p.name}, Steckdosen und Schalter, ${datum}`);
+        pdf.plan(bild, 560 / 340, 180);
+        const stern = (x, gemessen) => zahl(x) + ' m' + (gemessen ? '' : ' *');
+        pdf.tabelle(['Nr.', 'Art', 'Von links', 'Von rechts', 'Höhe'], teile.map(({ el, k }) => {
+          const L = k_laenge(r, w), links = mitteX(el, L);
+          return [k + 1, `${BAUTEILE[el.typ].name}, ${el.anzahl}-fach`, stern(links, el.gemessen.x && el.von === 'l'), stern(L - links, el.gemessen.x && el.von === 'r'), stern(el.y, el.gemessen.y)];
+        }), [1, 4, 2, 2, 2]);
+        pdf.text('Maße bis zur Mitte, von innen gesehen, Höhe ab Boden. * berechnet oder geschätzt, nicht gemessen.');
+      });
     }
   }
   return pdf.doc;
 }
 
 // Kästchen je Projekt und Raum; das Projekt-Kästchen schaltet alle seine Räume
+const k_laenge = (raum, w) => loese(raum).laengen[w];
+
 function pdfAuswahl(projekte) {
   const kasten = (text, klasse) => {
     const box = h('input', { type: 'checkbox', checked: true });
@@ -682,7 +810,7 @@ function pdfAuswahl(projekte) {
   d.addEventListener('close', () => {
     if (d.returnValue !== 'ja') return;
     const auswahl = gruppen.map(g => ({ p: g.p, raeume: g.p.raeume.filter((_, i) => g.raeume[i].box.checked) })).filter(a => a.raeume.length);
-    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked });
+    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked, elektro: $('mitElektro').checked });
   }, { once: true });
 }
 

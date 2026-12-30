@@ -35,7 +35,12 @@ function planInsPdf(doc, svg, x, y, breite) {
       bogen[12] = [bisX, bisY];
       linie([[vonX, vonY], ...bogen], FARBEN.tinte, zahlVon(e, 'stroke-width'));
     } else if (e.tagName === 'circle') {
-      doc.setFillColor(...FARBEN.laser).circle(...P(zahlVon(e, 'cx'), zahlVon(e, 'cy')), zahlVon(e, 'r') * f, 'F');
+      doc.setFillColor(...(klasse === 'loch' ? FARBEN.tinte : FARBEN.laser)).circle(...P(zahlVon(e, 'cx'), zahlVon(e, 'cy')), zahlVon(e, 'r') * f, 'F');
+    } else if (e.tagName === 'rect') {
+      const fuellung = { wandflaeche: [244, 246, 249], fenster: [227, 240, 251], tuer: [255, 255, 255], dose: [255, 255, 255] }[klasse];
+      doc.setDrawColor(...(klasse === 'fenster' ? FARBEN.fenster : klasse === 'tuer' ? FARBEN.leise : FARBEN.tinte)).setLineWidth(zahlVon(e, 'stroke-width') * f);
+      if (fuellung) doc.setFillColor(...fuellung);
+      doc.rect(...P(zahlVon(e, 'x'), zahlVon(e, 'y')), zahlVon(e, 'width') * f, zahlVon(e, 'height') * f, fuellung ? 'FD' : 'S');
     } else if (e.tagName === 'text') {
       const hoehe = zahlVon(e, 'font-size') * f;   // mm
       const winkel = Number(/rotate\((-?[\d.]+)/.exec(e.getAttribute('transform') ?? '')?.[1] ?? 0);

@@ -121,3 +121,13 @@ svg text.wahl { fill: var(--laser); }
 .nadel { fill: var(--laser); }
 svg text.nadel { fill: #fff; }
 .notiz { margin: 8px 0 0; padding: 8px 10px; background: var(--grund); border-radius: 8px; font-size: .9rem; white-space: pre-wrap; max-height: 5.5em; overflow: auto; }
+/* Wandansicht */
+.wandflaeche { fill: #f4f6f9; stroke: var(--tinte); }
+rect.tuer { fill: #fff; stroke: var(--leise); }
+rect.fenster { fill: #e3f0fb; stroke: var(--fenster); }
+.dose { fill: #fff; stroke: var(--tinte); }
+.dose.wahl { stroke: var(--laser); }
+.loch { fill: var(--tinte); }
+.wippe { fill: none; stroke: var(--tinte); }
+.hilf { stroke: var(--laser); stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; stroke-width: 1.5px; }
+.reihe.breit button { min-height: 48px; }

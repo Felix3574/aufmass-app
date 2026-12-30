@@ -137,6 +137,15 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {
       svg.append(element('path', { d: `M${von} L${auf} A${w} ${w} 0 0 ${sinn > 0 ? 0 : 1} ${bis}`, class: 'tuer' + gewaehlt, 'stroke-width': (gewaehlt ? 3 : 1.5) * u }));
     }
   });
+  // Steckdosen (Punkt) und Schalter (Quadrat) an ihrer Wand
+  if (!klein) (raum.elemente ?? []).forEach(el => {
+    const a = g.punkte[el.wand], b = g.punkte[(el.wand + 1) % g.punkte.length], L = g.laengen[el.wand];
+    const t = (el.von === 'r' ? L - el.x : el.x) / L;
+    const x = a[0] + (b[0] - a[0]) * t + (a[1] - b[1]) / L * sinn * 6 * u;
+    const y = a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / L * sinn * 6 * u;
+    if (el.typ === 'steckdose') svg.append(element('circle', { cx: x, cy: y, r: 3.5 * u, class: 'loch' }));
+    else svg.append(element('rect', { x: x - 3.5 * u, y: y - 3.5 * u, width: 7 * u, height: 7 * u, class: 'dose', 'stroke-width': 1.5 * u }));
+  });
   // Nummerierte Markierungen, Lage relativ zum Umriss
   if (!klein) (raum.marken ?? []).forEach((m, k) => {
     const [x, y] = markenOrt(g, m);
