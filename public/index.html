@@ -313,7 +313,7 @@ function zeichnen() {
   let info = '';
   if (frei) {
     freiblatt($('blatt'));
-    info = ecken.length < 3 ? 'Ecken nacheinander antippen.' : 'Zum Schließen den orangen Startpunkt antippen.';
+    info = ecken.length < 3 ? 'Wände ziehen oder Ecken antippen.' : 'Weiterzeichnen bis zum orangen Startpunkt.';
   } else if (r >= 0) {
     const g = grundriss($('blatt'), raum(), wahl);
     const flaeche = g.fest && !g.ungueltig ? `Fläche ${zahl(g.flaeche)} m² · Umfang ${zahl(g.umfang)} m` : 'Wand antippen und messen.';
@@ -377,30 +377,104 @@ for (const b of document.querySelectorAll('[data-vorlage]')) {
   };
 }
 
-function eckeSetzen(x, y) {
-  if (ecken.length >= 3 && Math.hypot(x - ecken[0][0], y - ecken[0][1]) < 0.6) {
-    // Schlusswand gerade ziehen
-    const a = ecken[0], z = ecken[ecken.length - 1];
-    if (Math.abs(z[0] - a[0]) < 0.3) z[0] = a[0];
-    if (Math.abs(z[1] - a[1]) < 0.3) z[1] = a[1];
-    return raumAnlegen(ecken);
-  }
+function eckeSetzen(x, y, toleranz = 0.18) {
+  if (ecken.length >= 3 && Math.hypot(x - ecken[0][0], y - ecken[0][1]) < 0.7) return schliessen();
   const p = [Math.round(x * 4) / 4, Math.round(y * 4) / 4];
   const v = ecken[ecken.length - 1];
   if (v) {
     const dx = Math.abs(p[0] - v[0]), dy = Math.abs(p[1] - v[1]);
-    if (dy < dx * 0.18) p[1] = v[1];
-    else if (dx < dy * 0.18) p[0] = v[0];
+    if (dy < dx * toleranz) p[1] = v[1];
+    else if (dx < dy * toleranz) p[0] = v[0];
     if (p[0] === v[0] && p[1] === v[1]) return;
   }
   ecken.push(p);
-  zeichnen();
 }
+
+function schliessen() {
+  // Schlusswand gerade ziehen
+  const a = ecken[0], z = ecken[ecken.length - 1];
+  if (Math.abs(z[0] - a[0]) <= 0.5) z[0] = a[0];
+  if (Math.abs(z[1] - a[1]) <= 0.5) z[1] = a[1];
+  // Ecken ohne echten Knick entfernen
+  for (let i = ecken.length - 1; i >= 0 && ecken.length > 3; i--) {
+    const v = ecken[(i + ecken.length - 1) % ecken.length], e = ecken[i], n = ecken[(i + 1) % ecken.length];
+    const knick = Math.atan2(n[1] - e[1], n[0] - e[0]) - Math.atan2(e[1] - v[1], e[0] - v[0]);
+    if (Math.abs(Math.sin(knick)) < 0.17 && Math.cos(knick) > 0) ecken.splice(i, 1);
+  }
+  raumAnlegen(ecken);
+}
+
+// Freihandstrich auf seine Eckpunkte reduzieren (Douglas-Peucker)
+function vereinfache(punkte, genauigkeit) {
+  const a = punkte[0], b = punkte[punkte.length - 1];
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+  let weitester = 0, weite = 0;
+  punkte.forEach((p, i) => {
+    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+    const d = Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+    if (d > weite) { weite = d; weitester = i; }
+  });
+  if (weite <= genauigkeit) return [a, b];
+  return [...vereinfache(punkte.slice(0, weitester + 1), genauigkeit).slice(0, -1),
+          ...vereinfache(punkte.slice(weitester), genauigkeit)];
+}
+
+function strichUebernehmen(spur) {
+  let punkte = vereinfache(spur, 0.35);
+  const nah = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1;
+  if (ecken.length) {
+    const letzte = ecken[ecken.length - 1];
+    if (!nah(punkte[0], letzte)) punkte.reverse();
+    if (!nah(punkte[0], letzte)) {
+      $('info').textContent = 'Bitte am letzten Punkt weiterzeichnen.';
+      return false;
+    }
+    punkte = punkte.slice(1);
+  }
+  for (const p of punkte) {
+    eckeSetzen(p[0], p[1], 0.27);
+    if (!frei) break;   // Raum ist geschlossen
+  }
+  return true;
+}
+
+let spur = null, stiftBenutzt = false, gezeichnetUm = 0;
+function blattPunkt(e) {
+  const q = new DOMPoint(e.clientX, e.clientY).matrixTransform($('blatt').getScreenCTM().inverse());
+  return [q.x, q.y];
+}
+$('blatt').addEventListener('pointerdown', e => {
+  if (e.pointerType === 'pen') stiftBenutzt = true;
+  // Wer mit Stift zeichnet, legt oft die Hand auf: Berührungen dann ignorieren
+  if (!frei || (e.pointerType === 'touch' && (stiftBenutzt || !e.isPrimary))) return;
+  $('blatt').setPointerCapture(e.pointerId);
+  spur = { id: e.pointerId, punkte: [blattPunkt(e)] };
+});
+$('blatt').addEventListener('pointermove', e => {
+  if (!spur || e.pointerId !== spur.id) return;
+  spur.punkte.push(blattPunkt(e));
+  let vorschau = $('vorschau');
+  if (!vorschau) {
+    vorschau = element('polyline', { id: 'vorschau', fill: 'none', stroke: '#e8590c', 'stroke-width': 0.08 });
+    $('blatt').append(vorschau);
+  }
+  vorschau.setAttribute('points', spur.punkte.join(' '));
+});
+$('blatt').addEventListener('pointerup', e => {
+  if (!spur || e.pointerId !== spur.id) return;
+  const punkte = [...spur.punkte, blattPunkt(e)], start = punkte[0];
+  spur = null;
+  gezeichnetUm = Date.now();
+  const tippen = punkte.every(p => Math.hypot(p[0] - start[0], p[1] - start[1]) < 0.4);
+  if (tippen) eckeSetzen(start[0], start[1]);
+  else if (!strichUebernehmen(punkte)) return $('vorschau')?.remove();
+  if (frei) zeichnen();
+});
+$('blatt').addEventListener('pointercancel', () => { spur = null; $('vorschau')?.remove(); });
 
 $('blatt').addEventListener('click', e => {
   const q = new DOMPoint(e.clientX, e.clientY).matrixTransform($('blatt').getScreenCTM().inverse());
-  if (frei) return eckeSetzen(q.x, q.y);
-  if (r < 0) return;
+  if (frei || r < 0 || Date.now() - gezeichnetUm < 400) return;
   const { punkte } = loese(raum());
   let treffer = -1, weite = 30 / $('blatt').getScreenCTM().a;   // 30 Bildpunkte
   punkte.forEach((a, i) => {
