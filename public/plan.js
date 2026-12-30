@@ -91,6 +91,21 @@ function element(name, attribute, text) {
 
 const strecke = (a, b, klasse, dicke) => element('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: klasse, 'stroke-width': dicke });
 
+// Innenwinkel an jeder Ecke, mit kleinem Bogen
+function winkelZeichnen(ziel, punkte, u) {
+  const n = punkte.length, sinn = Math.sign(umlauf(punkte)) || 1;
+  punkte.forEach((e, i) => {
+    const v = punkte[(i + n - 1) % n], w = punkte[(i + 1) % n];
+    const zuV = Math.atan2(v[1] - e[1], v[0] - e[0]), zuW = Math.atan2(w[1] - e[1], w[0] - e[0]);
+    // von der nächsten zur vorigen Wand, durch das Rauminnere
+    const winkel = (((zuV - zuW) * sinn) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+    const ort = (w2, r) => [e[0] + Math.cos(w2) * r * u, e[1] + Math.sin(w2) * r * u];
+    ziel.append(element('path', { d: `M${ort(zuW, 16)} A${16 * u} ${16 * u} 0 ${winkel > Math.PI ? 1 : 0} ${sinn > 0 ? 1 : 0} ${ort(zuV, 16)}`, class: 'bogen', 'stroke-width': 1.5 * u }));
+    const [x, y] = ort(zuW + sinn * winkel / 2, 32);
+    ziel.append(element('text', { x, y, class: 'winkel', 'font-size': 12 * u }, Math.round(winkel * 180 / Math.PI) + '°'));
+  });
+}
+
 // Zeichnet den Grundriss in ein Feld von breite × hoehe Bildpunkten.
 // u = Meter je Bildpunkt, damit Schrift und Linien immer gleich groß erscheinen.
 function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {

@@ -125,9 +125,15 @@ svg text.grau { fill: #7f8b99; font-weight: 400; }
 svg text.wahl { fill: var(--laser); }
 .ecke { fill: #fff; stroke: var(--tinte); }
 .vorschau { fill: rgb(224 48 43 / .08); stroke: var(--laser); stroke-width: 2px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.bogen { fill: none; stroke: var(--fenster); }
+svg text.winkel { fill: var(--fenster); }
+#winkel { position: absolute; right: 8px; top: 8px; font-size: .85rem; min-height: 38px; }
 .nadel { fill: var(--laser); }
 svg text.ecke { fill: #fff; stroke: var(--tinte); }
 .vorschau { fill: rgb(224 48 43 / .08); stroke: var(--laser); stroke-width: 2px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.bogen { fill: none; stroke: var(--fenster); }
+svg text.winkel { fill: var(--fenster); }
+#winkel { position: absolute; right: 8px; top: 8px; font-size: .85rem; min-height: 38px; }
 .nadel { fill: #fff; }
 .notiz { margin: 8px 0 0; padding: 8px 10px; background: var(--grund); border-radius: 8px; font-size: .9rem; white-space: pre-wrap; max-height: 5.5em; overflow: auto; }
 /* Wandansicht */

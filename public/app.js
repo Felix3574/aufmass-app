@@ -45,6 +45,7 @@ let ziel = null;    // wohin der nächste Messwert geht
 let ecken = [];
 // Beim Neuzeichnen einer Wand: welche Ecken stammen noch vom alten Raum, und wie groß ist das Blatt
 let umbau = null;
+let mitWinkeln = localStorage.getItem('aufmass-winkel') === '1';
 const blattMass = () => umbau ? umbau.mass : 1;   // 1 = das normale Blatt mit 10 Einheiten Breite
 let verlauf = [];
 let letzterWert = null;
@@ -398,6 +399,7 @@ function zeichneRaum() {
   if (ansicht.seite === 'zeichnen') return freiblatt();
   if (ansicht.seite === 'wand') return void wandansicht($('blatt'), raum(), ansicht.w, { ...groesse(), ziel });
   const { g, u } = grundriss($('blatt'), raum(), { ...groesse(), ziel });
+  if (mitWinkeln) winkelZeichnen($('blatt'), g.punkte, u);
   // Anfasser an den Ecken, zum Verschieben
   for (const [cx, cy] of g.punkte) $('blatt').append(element('circle', { cx, cy, r: 6 * u, class: 'ecke', 'stroke-width': 2 * u }));
 }
@@ -418,10 +420,30 @@ function eckeZiehen(basis, k, q) {
     for (const a of [0, 1]) if (Math.abs(q[a] - nachbar[a]) < fang) ziel[a] = nachbar[a];
   }
   punkte[k] = ziel;
+  return pruefeUmriss(punkte);
+}
+
+// Ganze Wand i quer verschieben: die Winkel bleiben, die Nachbarwände werden länger oder kürzer
+function wandZiehen(basis, i, dx, dy) {
+  const n = basis.length, j = (i + 1) % n, punkte = basis.map(p => [...p]);
+  const a = basis[i], b = basis[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+  const weg = Math.round((dx * nx + dy * ny) * 100) / 100;
+  for (const [ecke, nachbar] of [[i, (i + n - 1) % n], [j, (j + 1) % n]]) {
+    // Entlang der Nachbarwand schieben; liegt sie in gleicher Flucht, einfach quer
+    const e = basis[ecke], m = basis[nachbar], rx = e[0] - m[0], ry = e[1] - m[1];
+    const anteil = (rx * nx + ry * ny) / Math.hypot(rx, ry);
+    punkte[ecke] = Math.abs(anteil) < 0.2 ? [e[0] + nx * weg, e[1] + ny * weg]
+      : [e[0] + rx / Math.hypot(rx, ry) * weg / anteil, e[1] + ry / Math.hypot(rx, ry) * weg / anteil];
+  }
+  return pruefeUmriss(punkte);
+}
+
+// Mit den Messwerten durchrechnen; ungültig, wenn sich Wände kreuzen oder verschwinden
+function pruefeUmriss(punkte) {
   const g = loese({ ...raum(), punkte }, 1);
   const neu = g.punkte.map(p => [p[0] + punkte[0][0], p[1] + punkte[0][1]]);
-  const gueltig = !g.ungueltig && g.laengen.every(l => l > 0.1) && !ueberschneidet(neu);
-  return { neu, gueltig };
+  return { neu, gueltig: !g.ungueltig && g.laengen.every(l => l > 0.1) && !ueberschneidet(neu) };
 }
 
 function umrissUebernehmen(neu) {
@@ -563,7 +585,9 @@ function zeigen() {
   $('liste').hidden = editor;
   $('editor').hidden = !editor;
   $('kennzahlen').hidden = s !== 'raum';
-  $('entfernen').hidden = s !== 'raum';
+  $('entfernen').hidden = $('winkel').hidden = s !== 'raum';
+  $('winkel').textContent = mitWinkeln ? 'Winkel ausblenden' : 'Winkel anzeigen';
+  $('winkel').setAttribute('aria-pressed', mitWinkeln);
   $('neuziehen').hidden = !(s === 'raum' && ziel?.art === 'wand');
   if (editor) $('aktion').replaceChildren();
   if (s === 'projekte') zeigeProjekte();
@@ -762,6 +786,7 @@ $('blatt').addEventListener('pointerdown', e => {
     const basis = loese(raum()).punkte, px = 1 / $('blatt').getScreenCTM().a;
     const k = basis.findIndex(p => Math.hypot(q[0] - p[0], q[1] - p[1]) < 24 * px);
     if (k >= 0) spur.schieben = { ecke: k, basis, neu: null, vorher: JSON.stringify(daten) };
+    else if (t?.art === 'wand') spur.schieben = { seite: t.i, basis, neu: null, vorher: JSON.stringify(daten) };
   }
 });
 $('blatt').addEventListener('pointermove', e => {
@@ -773,12 +798,14 @@ $('blatt').addEventListener('pointermove', e => {
     let vorschau = $('vorschau');
     if (!vorschau) $('blatt').append(vorschau = element('polyline', { id: 'vorschau', fill: 'none', stroke: '#e0302b', 'stroke-width': 0.08 * blattMass() }));
     vorschau.setAttribute('points', spur.punkte.join(' '));
-  } else if (spur.schieben?.ecke != null && spur.bewegt) {
-    const s = spur.schieben, { neu, gueltig } = eckeZiehen(s.basis, s.ecke, q);
+  } else if ((spur.schieben?.ecke != null || spur.schieben?.seite != null) && spur.bewegt) {
+    const s = spur.schieben, start = spur.punkte[0];
+    const { neu, gueltig } = s.ecke != null ? eckeZiehen(s.basis, s.ecke, q) : wandZiehen(s.basis, s.seite, q[0] - start[0], q[1] - start[1]);
     s.neu = gueltig ? neu : null;
     let vorschau = $('vorschau');
-    if (!vorschau) $('blatt').append(vorschau = element('polygon', { id: 'vorschau', class: 'vorschau' }));
-    vorschau.setAttribute('points', neu.join(' '));
+    if (!vorschau) $('blatt').append(vorschau = element('g', { id: 'vorschau' }));
+    vorschau.replaceChildren(element('polygon', { points: neu.join(' '), class: 'vorschau' }));
+    if (mitWinkeln) winkelZeichnen(vorschau, neu, 1 / $('blatt').getScreenCTM().a);
   } else if (spur.schieben?.bauteil != null && spur.bewegt) {
     // Steckdose oder Schalter auf der Wand verschieben
     const s = spur.schieben, r = raum(), el = r.elemente[s.bauteil], start = spur.punkte[0];
@@ -817,7 +844,7 @@ $('blatt').addEventListener('pointerup', e => {
     if (bewegt) strichUebernehmen([...punkte, blattPunkt(e)]);
     else eckeSetzen(start[0], start[1]);
     if (ansicht.seite === 'zeichnen') freiblatt();
-  } else if (bewegt && schieben?.ecke != null) {
+  } else if (bewegt && (schieben?.ecke != null || schieben?.seite != null)) {
     if (schieben.neu) {
       verlauf.push(schieben.vorher);
       umrissUebernehmen(schieben.neu);
@@ -960,6 +987,11 @@ function pdfLaden(auswahl, inhalt) {
 // ---- Start ----
 $('entfernen').onclick = raumLoeschen;
 $('neuziehen').onclick = wandNeuZeichnen;
+$('winkel').onclick = () => {
+  mitWinkeln = !mitWinkeln;
+  localStorage.setItem('aufmass-winkel', mitWinkeln ? '1' : '0');
+  zeigen();
+};
 $('verbinden').onclick = zeigeVerbindung;
 $('suchen').onclick = () => verbinden(false);
 $('alle').onclick = () => verbinden(true);
