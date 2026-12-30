@@ -3,27 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aufmaß – Verbindungstest</title>
+<title>Aufmaß</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 30rem; padding: 1rem; }
-  button { font: inherit; width: 100%; padding: .9rem; margin: .3rem 0; border-radius: .6rem; border: 1px solid #888; }
-  #wert { font-size: 3.5rem; text-align: center; margin: 1rem 0; font-variant-numeric: tabular-nums; }
-  #status { text-align: center; }
-  li { font-size: 1.2rem; }
-  pre { font-size: .75rem; white-space: pre-wrap; word-break: break-all; border: 1px solid #888; border-radius: .6rem; padding: .5rem; }
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; height: 100dvh; display: flex; flex-direction: column; background: #fff; color: #111; }
+  header, nav { display: flex; gap: .4rem; padding: .5rem; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; padding: .7rem .8rem; border-radius: .6rem; border: 1px solid #888; background: #f2f2f2; color: #111; }
+  button:disabled { opacity: .4; }
+  nav button { flex: 1; }
+  #status { flex: 1; font-size: .85rem; }
+  #wert { font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  svg { flex: 1; min-height: 0; width: 100%; touch-action: none; border-block: 1px solid #ccc; user-select: none; }
+  line.wand { stroke: #111; stroke-width: 6; stroke-linecap: round; }
+  line.wahl { stroke: #e8590c; stroke-width: 12; }
+  text { font-size: 34px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 8px; }
+  details { font-size: .8rem; padding: 0 .5rem .3rem; }
+  pre { max-height: 25dvh; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 </style>
 </head>
 <body>
-<h1>Verbindungstest</h1>
-<button id="verbinden">Messgerät verbinden</button>
-<button id="alle">Gerät nicht dabei? Alle anzeigen</button>
-<p id="status">Nicht verbunden</p>
-<p id="wert">– m</p>
-<ol id="liste" reversed></ol>
-<h2>Protokoll</h2>
-<button id="kopieren">Protokoll kopieren</button>
-<pre id="log"></pre>
+<header>
+  <button id="verbinden">Verbinden</button>
+  <span id="status">Nicht verbunden</span>
+  <span id="wert"></span>
+</header>
+<svg id="blatt" viewBox="0 0 1000 1300" preserveAspectRatio="xMidYMid meet">
+  <defs><pattern id="raster" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#e4e4e4" stroke-width="2"/></pattern></defs>
+  <rect width="1000" height="1300" fill="url(#raster)"/>
+  <g id="linien"></g>
+</svg>
+<nav>
+  <button id="zurueck">Rückgängig</button>
+  <button id="eingeben">Wert tippen</button>
+  <button id="loeschen">Linie löschen</button>
+  <button id="neu">Neu</button>
+</nav>
+<details>
+  <summary>Verbindungsprobleme?</summary>
+  <button id="alle">Alle Geräte anzeigen</button>
+  <button id="kopieren">Protokoll kopieren</button>
+  <pre id="log"></pre>
+</details>
 
 <script>
 'use strict';
@@ -63,12 +84,7 @@ function empfangen(event) {
   const bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
   log('Empfangen: ' + hex(bytes));
   const meter = liesMeter(bytes);
-  if (meter === null) return;
-  const text = meter.toLocaleString('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' m';
-  $('wert').textContent = text;
-  const li = document.createElement('li');
-  li.textContent = text;
-  $('liste').prepend(li);
+  if (meter !== null) neuerMesswert(meter);
 }
 
 async function findeMerkmal(server) {
@@ -126,9 +142,163 @@ function getrennt() {
   $('status').textContent = 'Nicht verbunden';
 }
 
+// ---- Skizze ----
+const SPEICHER = 'aufmass-skizze';
+let linien = [];
+try { linien = JSON.parse(localStorage.getItem(SPEICHER)) || []; } catch { /* leer anfangen */ }
+let wahl = -1;
+let verlauf = [];
+let entwurf = null;
+
+const meterText = m => m.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 3 }) + ' m';
+const merken = () => verlauf.push(JSON.stringify(linien));
+const speichern = () => localStorage.setItem(SPEICHER, JSON.stringify(linien));
+const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+function element(name, attribute) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const [k, v] of Object.entries(attribute)) e.setAttribute(k, v);
+  return e;
+}
+
+function zeichnen() {
+  const g = $('linien');
+  g.replaceChildren();
+  const alle = entwurf ? [...linien, entwurf] : linien;
+  alle.forEach((l, i) => g.append(element('line', { x1: l.a.x, y1: l.a.y, x2: l.b.x, y2: l.b.y, class: i === wahl ? 'wand wahl' : 'wand' })));
+  for (const l of linien) {
+    if (l.m == null) continue;
+    let winkel = Math.atan2(l.b.y - l.a.y, l.b.x - l.a.x) * 180 / Math.PI;
+    if (winkel >= 90) winkel -= 180;
+    if (winkel < -90) winkel += 180;
+    const x = (l.a.x + l.b.x) / 2, y = (l.a.y + l.b.y) / 2;
+    const t = element('text', { x, y: y - 16, transform: `rotate(${winkel} ${x} ${y})` });
+    t.textContent = meterText(l.m);
+    g.append(t);
+  }
+  $('loeschen').disabled = $('eingeben').disabled = wahl < 0;
+  $('zurueck').disabled = !verlauf.length;
+}
+
+// Nächste Linie ohne Maß, ab der Stelle "von" in Zeichenreihenfolge
+function naechsteOffene(von) {
+  for (let i = 0; i < linien.length; i++) {
+    const n = (von + i) % linien.length;
+    if (linien[n].m == null) return n;
+  }
+  return -1;
+}
+
+function setzeMass(meter) {
+  if (wahl < 0) return;
+  merken();
+  linien[wahl].m = meter;
+  wahl = naechsteOffene(wahl + 1);
+  speichern();
+  zeichnen();
+}
+
+function neuerMesswert(meter) {
+  $('wert').textContent = meterText(meter);
+  setzeMass(meter);
+}
+
+function punkt(event) {
+  const p = new DOMPoint(event.clientX, event.clientY).matrixTransform($('blatt').getScreenCTM().inverse());
+  return { x: p.x, y: p.y };
+}
+
+// An vorhandene Ecken andocken, sonst aufs Raster
+function fangen(p) {
+  let beste = null;
+  for (const l of linien) for (const e of [l.a, l.b]) if (abstand(p, e) < 40 && (!beste || abstand(p, e) < abstand(p, beste))) beste = e;
+  if (beste) return { x: beste.x, y: beste.y };
+  return { x: Math.round(p.x / 25) * 25, y: Math.round(p.y / 25) * 25 };
+}
+
+// Fast waagerechte oder senkrechte Linien gerade ziehen
+function endpunkt(a, p) {
+  const ende = fangen(p);
+  const dx = Math.abs(p.x - a.x), dy = Math.abs(p.y - a.y);
+  if (dy < dx * 0.15) ende.y = a.y;
+  else if (dx < dy * 0.15) ende.x = a.x;
+  return ende;
+}
+
+function linieBei(p) {
+  let treffer = -1, weite = 40;
+  linien.forEach((l, i) => {
+    const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y;
+    const t = Math.max(0, Math.min(1, ((p.x - l.a.x) * dx + (p.y - l.a.y) * dy) / (dx * dx + dy * dy)));
+    const d = abstand(p, { x: l.a.x + t * dx, y: l.a.y + t * dy });
+    if (d < weite) { weite = d; treffer = i; }
+  });
+  return treffer;
+}
+
+let start = null, gezogen = false;
+$('blatt').addEventListener('pointerdown', e => {
+  if (!e.isPrimary) return;
+  $('blatt').setPointerCapture(e.pointerId);
+  start = punkt(e);
+  gezogen = false;
+});
+$('blatt').addEventListener('pointermove', e => {
+  if (!start || !e.isPrimary) return;
+  const p = punkt(e);
+  if (abstand(start, p) > 30) gezogen = true;
+  if (!gezogen) return;
+  const a = fangen(start);
+  entwurf = { a, b: endpunkt(a, p) };
+  zeichnen();
+});
+$('blatt').addEventListener('pointerup', e => {
+  if (!start || !e.isPrimary) return;
+  if (gezogen && entwurf && abstand(entwurf.a, entwurf.b) > 0) {
+    merken();
+    linien.push(entwurf);
+    if (wahl < 0) wahl = linien.length - 1;
+    speichern();
+  } else if (!gezogen) {
+    wahl = linieBei(start);
+  }
+  start = entwurf = null;
+  zeichnen();
+});
+$('blatt').addEventListener('pointercancel', () => { start = entwurf = null; zeichnen(); });
+
+$('zurueck').onclick = () => {
+  if (!verlauf.length) return;
+  linien = JSON.parse(verlauf.pop());
+  wahl = naechsteOffene(0);
+  speichern();
+  zeichnen();
+};
+$('loeschen').onclick = () => {
+  merken();
+  linien.splice(wahl, 1);
+  wahl = -1;
+  speichern();
+  zeichnen();
+};
+$('eingeben').onclick = () => {
+  const text = prompt('Maß in Metern', linien[wahl].m?.toString().replace('.', ',') ?? '');
+  const meter = Number(text?.trim().replace(',', '.'));
+  if (meter > 0) setzeMass(meter);
+};
+$('neu').onclick = () => {
+  if (!linien.length || !confirm('Skizze wirklich leeren?')) return;
+  merken();
+  linien = [];
+  wahl = -1;
+  speichern();
+  zeichnen();
+};
+
 $('verbinden').onclick = () => verbinden(false);
 $('alle').onclick = () => verbinden(true);
 $('kopieren').onclick = () => navigator.clipboard.writeText($('log').textContent);
+zeichnen();
 </script>
 </body>
 </html>
