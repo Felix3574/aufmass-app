@@ -56,7 +56,7 @@ const raum = () => projekt()?.raeume[ansicht.r];
 const merken = () => { verlauf.push(JSON.stringify(daten)); if (verlauf.length > 50) verlauf.shift(); };
 const speichern = () => {
   localStorage.setItem(SPEICHER, JSON.stringify(daten));
-  if (typeof planeAbgleich === 'function') planeAbgleich();
+  if (typeof geaendert === 'function') geaendert();
 };
 
 function h(tag, attribute = {}, ...kinder) {

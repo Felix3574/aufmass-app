@@ -7,7 +7,7 @@ const BEREICH = 'https://www.googleapis.com/auth/drive.appdata';   // nur der ei
 const DATEI = 'aufmass.json';
 const S_AN = 'aufmass-drive', S_TOKEN = 'aufmass-token', S_BASIS = 'aufmass-basis', S_ZEIT = 'aufmass-abgeglichen';
 
-let laeuft = false, nochmal = false, syncUhr, syncFehler = '';
+let laeuft = false, nochmal = false, offen = false, syncUhr, syncFehler = '';
 
 const aktiv = () => localStorage.getItem(S_AN) === '1';
 function gueltigerToken() {
@@ -58,9 +58,11 @@ function zusammenfuehren(hier, dort, basis) {
   });
 }
 
-async function abgleichen(token) {
-  if (laeuft) { nochmal = true; return; }
-  laeuft = true; syncFehler = ''; zeigeSync();
+// leise: regelmäßiges Nachschauen, ohne die Anzeige flackern zu lassen
+async function abgleichen(token, leise = false) {
+  if (laeuft) { if (!leise) nochmal = true; return; }
+  laeuft = true; syncFehler = '';
+  if (!leise) zeigeSync();
   try {
     const q = new URLSearchParams({ spaces: 'appDataFolder', q: `name='${DATEI}'`, fields: 'files(id)' });
     const { files } = await (await drive(token, 'drive/v3/files?' + q)).json();
@@ -94,6 +96,7 @@ async function abgleichen(token) {
     }
     localStorage.setItem(S_BASIS, JSON.stringify(neueBasis));
     localStorage.setItem(S_ZEIT, new Date().toISOString());
+    offen = JSON.stringify(daten.projekte) !== JSON.stringify(ergebnis);
   } catch (e) {
     syncFehler = e.message;
   } finally {
@@ -118,15 +121,31 @@ function uebernehmen(projekte) {
 }
 
 // Nach Änderungen leise abgleichen, solange die Anmeldung noch gilt
-function planeAbgleich() {
+function planeAbgleich(warte = 2000) {
   clearTimeout(syncUhr);
   if (!aktiv()) return;
   syncUhr = setTimeout(() => {
     const token = gueltigerToken();
     if (token) abgleichen(token);
     else zeigeSync();
-  }, 3000);
+  }, warte);
 }
+
+// Nach einer eigenen Änderung: merken, dass noch etwas hochzuladen ist
+function geaendert() {
+  if (!aktiv()) return;
+  offen = true;
+  zeigeSync();
+  planeAbgleich();
+}
+
+// Solange die App zu sehen ist, regelmäßig nach Änderungen vom anderen Gerät schauen
+function nachschauen() {
+  const token = gueltigerToken();
+  if (aktiv() && !document.hidden && navigator.onLine && token) abgleichen(token, true);
+  else zeigeSync();
+}
+setInterval(nachschauen, 15000);
 
 async function jetztAbgleichen() {
   try {
@@ -152,8 +171,21 @@ function syncText() {
 function zeigeSync() {
   const knopf = $('sync');
   if (knopf) knopf.textContent = '☁ ' + syncText();
+  // Wolke in der Kopfzeile: grün = auf dem neuesten Stand, gelb = antippen oder noch unterwegs
+  const wolke = $('wolke');
+  wolke.hidden = !aktiv();
+  wolke.className = offen || syncFehler || !gueltigerToken() ? 'gelb' : 'gruen';
+  wolke.ariaLabel = wolke.title = syncText();
 }
 
-addEventListener('online', planeAbgleich);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) planeAbgleich(); else zeigeSync(); });
-planeAbgleich();
+addEventListener('online', () => planeAbgleich(200));
+addEventListener('focus', () => planeAbgleich(200));
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return planeAbgleich(200);
+  // Beim Weglegen sofort hochladen, was noch offen ist
+  const token = gueltigerToken();
+  if (offen && aktiv() && token) abgleichen(token);
+});
+$('wolke').onclick = jetztAbgleichen;
+zeigeSync();
+planeAbgleich(200);

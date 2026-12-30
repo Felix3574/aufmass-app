@@ -15,6 +15,9 @@ button:disabled { opacity: .4; }
 
 header { display: flex; align-items: center; gap: 4px; background: var(--haupt); color: #fff; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); }
 header button { background: none; border: 0; }
+#wolke { position: relative; padding: 0 8px; font-size: 1.4rem; }
+#wolke i { position: absolute; right: 5px; bottom: 9px; width: 9px; height: 9px; border-radius: 50%; background: #6ee787; }
+#wolke.gelb i { background: #ffd33d; }
 #start { display: flex; align-items: center; padding: 0 10px; }
 #zurueck { font-size: 2rem; line-height: 1; padding: 0 10px 4px; }
 #titel { flex: 1; min-width: 0; text-align: left; font-size: 1.2rem; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px; }
