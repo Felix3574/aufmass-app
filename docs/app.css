@@ -2,6 +2,14 @@
   color-scheme: light;
   --tinte: #17202b; --leise: #5d6977; --grund: #edf0f4; --weiss: #fff;
   --haupt: #2b3a4d; --laser: #e0302b; --fenster: #2b7bc9; --kante: #d4dae2;
+  --akzent: var(--haupt); --boden: #e8edf3; --grau: #7f8b99; --wandton: #f4f6f9; --glas: #e3f0fb; --raster: #c8d0da;
+}
+/* Dunkel: --weiss ist dann die dunkle Fläche, --tinte die helle Schrift. --haupt wählt einstellungen.js */
+:root[data-thema=dunkel] {
+  color-scheme: dark;
+  --tinte: #e6ebf1; --leise: #9eabba; --grund: #11161d; --weiss: #1b222c;
+  --laser: #ff6b64; --fenster: #5aa9f0; --kante: #3a4553;
+  --akzent: color-mix(in srgb, var(--haupt) 40%, #fff); --boden: #273140; --grau: #9eabba; --wandton: #232c38; --glas: #1f3b55; --raster: #38424f;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -12,6 +20,7 @@ button { border: 1px solid var(--kante); background: var(--weiss); border-radius
 button:focus-visible { outline: 3px solid var(--laser); outline-offset: 2px; }
 button:disabled { opacity: .4; }
 .haupt { background: var(--haupt); border-color: var(--haupt); color: #fff; font-weight: 600; }
+[data-thema=dunkel] .haupt { border-color: var(--leise); }
 
 header { display: flex; align-items: center; gap: 4px; background: var(--haupt); color: #fff; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); }
 header button { background: none; border: 0; }
@@ -53,7 +62,7 @@ footer button { flex: 1; min-height: 52px; }
 #kennzahlen div { flex: 1 1 auto; padding: 6px 8px; }
 #kennzahlen small { display: block; color: var(--leise); font-size: .75rem; }
 #kennzahlen b { font-size: .95rem; white-space: nowrap; }
-#flaeche { flex: 1; min-height: 0; position: relative; background: var(--weiss) radial-gradient(circle, #c8d0da 1px, transparent 1.2px) 0 0 / 20px 20px; }
+#flaeche { flex: 1; min-height: 0; position: relative; background: var(--weiss) radial-gradient(circle, var(--raster) 1px, transparent 1.2px) 0 0 / 20px 20px; }
 #blatt { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
 #undo, #entfernen { position: absolute; bottom: 8px; font-size: .85rem; min-height: 38px; }
 #undo { right: 8px; }
@@ -73,9 +82,10 @@ footer button { flex: 1; min-height: 52px; }
 .schaetz b { color: var(--leise); font-weight: 400; }
 .gefahr { color: var(--laser); }
 
-#toast { position: fixed; left: 12px; right: 12px; top: 68px; margin: auto; max-width: 30rem; background: var(--tinte); color: #fff; border-radius: 10px; padding: 10px 14px; font-size: .9rem; z-index: 2; pointer-events: none; }
-dialog { border: 0; border-radius: 18px; padding: 20px; width: min(22rem, 92vw); color: var(--tinte); }
+#toast { position: fixed; left: 12px; right: 12px; top: 68px; margin: auto; max-width: 30rem; background: var(--tinte); color: var(--weiss); border-radius: 10px; padding: 10px 14px; font-size: .9rem; z-index: 2; pointer-events: none; }
+dialog { border: 0; border-radius: 18px; padding: 20px; width: min(22rem, 92vw); background: var(--weiss); color: var(--tinte); }
 dialog::backdrop { background: rgb(23 32 43 / .45); }
+[data-thema=dunkel] dialog { border: 1px solid var(--kante); }
 dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }
 dialog input { width: 100%; min-height: 48px; border: 1px solid var(--kante); border-radius: 10px; padding: 0 12px; font-size: 1.3rem; }
 dialog textarea { width: 100%; border: 1px solid var(--kante); border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; }
@@ -84,7 +94,7 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 #auswahl label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 #auswahl label.projekt { font-weight: 600; }
 #auswahl label.raum { padding-left: 28px; }
-#auswahl input { width: 22px; height: 22px; flex: none; accent-color: var(--haupt); }
+#auswahl input { width: 22px; height: 22px; flex: none; accent-color: var(--akzent); }
 #auswahl fieldset { border: 0; border-top: 1px solid var(--kante); margin: 10px 0 0; padding: 6px 0 0; }
 #auswahl legend { color: var(--leise); font-size: .85rem; padding: 0; }
 #verbindung { text-align: center; }
@@ -96,6 +106,14 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 #verbindung menu { justify-content: center; margin-top: 8px; }
 #sicherung button[type=button] { width: 100%; margin-bottom: 8px; min-height: 50px; }
 #sicherung > form > p { color: var(--leise); }
+#einstellungen fieldset { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 12px 0 0; padding: 0; min-width: 0; }
+#einstellungen legend { color: var(--leise); font-size: .85rem; padding: 0; margin-bottom: 6px; }
+#einstellungen label { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; border: 2px solid var(--kante); border-radius: 10px; cursor: pointer; }
+#einstellungen label:has(:checked) { border-color: var(--akzent); font-weight: 600; }
+#einstellungen input { width: 20px; height: 20px; min-height: 0; flex: none; margin: 0; accent-color: var(--akzent); }
+#einstellungen i { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1px solid var(--leise); }
+.link + .link { margin-top: 4px; }
+[data-thema=dunkel] .handy > rect:first-child { stroke: var(--leise); stroke-width: 2; }
 #neuziehen { position: absolute; left: 8px; top: 8px; font-size: .85rem; min-height: 38px; }
 .bild { width: 100%; height: auto; background: var(--grund); border-radius: 12px; }
 .strecke { stroke: #97a6b8; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 12; }
@@ -116,18 +134,18 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 pre { max-height: 30dvh; overflow: auto; font-size: .7rem; white-space: pre-wrap; word-break: break-all; }
 
 /* Zeichnung, auch im PDF */
-.boden { fill: #e8edf3; }
+.boden { fill: var(--boden); }
 .wand { stroke: var(--tinte); stroke-linecap: square; }
 .wand.wahl { stroke: var(--laser); }
-.luecke { stroke: #fff; }
+.luecke { stroke: var(--weiss); }
 .tuer { stroke: var(--tinte); fill: none; }
 .fenster { stroke: var(--fenster); fill: none; }
 .wahl.tuer, .wahl.fenster { stroke: var(--laser); }
 .mass { stroke: #78879a; }
 svg text { fill: var(--tinte); text-anchor: middle; dominant-baseline: central; font-weight: 600; }
-svg text.grau { fill: #7f8b99; font-weight: 400; }
+svg text.grau { fill: var(--grau); font-weight: 400; }
 svg text.wahl { fill: var(--laser); }
-.ecke { fill: #fff; stroke: var(--tinte); }
+.ecke { fill: var(--weiss); stroke: var(--tinte); }
 .vorschau { fill: rgb(224 48 43 / .08); stroke: var(--laser); stroke-width: 2px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .bogen { fill: none; stroke: var(--fenster); }
 svg text.winkel { fill: var(--fenster); }
@@ -138,15 +156,31 @@ svg text.ecke { fill: #fff; stroke: var(--tinte); }
 .bogen { fill: none; stroke: var(--fenster); }
 svg text.winkel { fill: var(--fenster); }
 #winkel { position: absolute; right: 8px; top: 8px; font-size: .85rem; min-height: 38px; }
-.nadel { fill: #fff; }
+svg text.nadel { fill: var(--weiss); }
 .notiz { margin: 8px 0 0; padding: 8px 10px; background: var(--grund); border-radius: 8px; font-size: .9rem; white-space: pre-wrap; max-height: 5.5em; overflow: auto; }
 /* Wandansicht */
-.wandflaeche { fill: #f4f6f9; stroke: var(--tinte); }
-rect.tuer { fill: #fff; stroke: var(--leise); }
-rect.fenster { fill: #e3f0fb; stroke: var(--fenster); }
-.dose { fill: #fff; stroke: var(--tinte); }
+.wandflaeche { fill: var(--wandton); stroke: var(--tinte); }
+rect.tuer { fill: var(--weiss); stroke: var(--leise); }
+rect.fenster { fill: var(--glas); stroke: var(--fenster); }
+.dose { fill: var(--weiss); stroke: var(--tinte); }
 .dose.wahl { stroke: var(--laser); }
 .loch { fill: var(--tinte); }
 .wippe { fill: none; stroke: var(--tinte); }
 .hilf { stroke: var(--laser); stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; stroke-width: 1.5px; }
 .reihe.breit button { min-height: 48px; }
+/* Größere Schrift. Bei Normal bleibt alles wie ohne Einstellung */
+:root[data-schrift=gross] { font-size: 112.5%; }
+:root[data-schrift=sehrgross] { font-size: 125%; }
+[data-schrift] body { font-size: 1rem; }
+[data-schrift] #kennzahlen, [data-schrift] .reihe { flex-wrap: wrap; }
+[data-schrift] #kennzahlen div { display: flex; flex: 1 1 50%; flex-wrap: wrap; align-items: baseline; column-gap: 6px; padding: 3px 8px; }
+[data-schrift] #flaeche { min-height: min(200px, 32dvh); }
+[data-schrift] #panel { min-height: 0; overflow-y: auto; }
+[data-schrift] #flaeche button { font-size: 15px; line-height: 1.2; max-width: calc(50% - 12px); padding: 0 10px; }
+[data-schrift] .wert { font-size: 1.75rem; white-space: nowrap; }
+[data-schrift] .reihe button { flex: 1 1 auto; min-width: min-content; }
+[data-schrift] .reihe.felder button { flex-basis: 0; }
+/* Kopfzeile ist schon voll: hier wächst die Schrift nicht mit */
+[data-schrift] #titel { font-size: 19px; padding: 0; }
+[data-schrift] #verbinden { font-size: 14px; padding: 0 10px; }
+[data-schrift] #start, [data-schrift] #wolke { padding: 0 5px; }

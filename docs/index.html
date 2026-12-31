@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2b3a4d">
 <title>Aufmaß</title>
+<script src="einstellungen.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="app.css">
@@ -53,6 +54,15 @@
     <button type="button" id="sladen">Als Datei herunterladen</button>
     <button type="button" id="slesen">Sicherung einlesen</button>
     <input type="file" id="sdatei" accept=".txt,.json,text/plain,application/json" hidden>
+    <menu><button>Schließen</button></menu>
+  </form>
+</dialog>
+<dialog id="einstellungen" aria-labelledby="etitel">
+  <form method="dialog">
+    <h2 id="etitel">Einstellungen</h2>
+    <fieldset data-art="darstellung"><legend>Darstellung</legend></fieldset>
+    <fieldset data-art="farbe"><legend>Farbe</legend></fieldset>
+    <fieldset data-art="schrift"><legend>Schriftgröße</legend></fieldset>
     <menu><button>Schließen</button></menu>
   </form>
 </dialog>

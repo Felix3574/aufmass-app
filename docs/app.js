@@ -165,7 +165,7 @@ function zeigeProjekte() {
     return eintrag(bild, p.name, anzahlRaeume(p.raeume.length) + (boden ? `, ${zahl(boden)} m²` : ''), () => gehe('raeume', { p: i }));
   });
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Projekt. Lege eins an, zum Beispiel für eine Wohnung oder Baustelle.' }));
-  $('liste').replaceChildren(h('h1', { textContent: 'Projekte' }), h('button', { id: 'sync', onclick: () => jetztAbgleichen() }), h('div', {}, ...liste), h('button', { className: 'link', textContent: 'Sicherung speichern oder einlesen', onclick: () => zeigeSicherung() }));
+  $('liste').replaceChildren(h('h1', { textContent: 'Projekte' }), h('button', { id: 'sync', onclick: () => jetztAbgleichen() }), h('div', {}, ...liste), h('button', { className: 'link', textContent: 'Sicherung speichern oder einlesen', onclick: () => zeigeSicherung() }), h('button', { className: 'link', textContent: 'Einstellungen', onclick: () => zeigeEinstellungen() }));
   $('aktion').replaceChildren(
     h('button', { textContent: 'Als PDF speichern', onclick: () => pdfAuswahl(daten.projekte), disabled: !daten.projekte.some(p => p.raeume.length) }),
     h('button', { className: 'haupt', textContent: 'Neues Projekt', onclick: neuesProjekt }));
@@ -468,7 +468,7 @@ function freiblatt() {
     if (i) svg.append(strecke(ecken[i - 1], e, 'wand', 0.08 * k));
     // Rot: hier endet die Zeichnung. Blau beim Neuzeichnen: hier geht es weiter
     const weiter = umbau && i === ecken.length - 1;
-    svg.append(element('circle', { cx: e[0], cy: e[1], r: (!i || weiter ? 0.26 : 0.1) * k, fill: !i ? '#e0302b' : weiter ? '#2b7bc9' : '#17202b' }));
+    svg.append(element('circle', { cx: e[0], cy: e[1], r: (!i || weiter ? 0.26 : 0.1) * k, ...(!i ? { fill: '#e0302b' } : weiter ? { fill: '#2b7bc9' } : { class: 'loch' }) }));
   });
   const text = umbau ? 'Zieh vom blauen zum roten Punkt' : ecken.length < 3 ? 'Wände ziehen oder Ecken antippen' : 'Weiter bis zum roten Startpunkt';
   const hinweis = umbau ? 'Gerade oder mit neuen Ecken. „Rückgängig“ nimmt auch Nachbarwände weg.' : '';
