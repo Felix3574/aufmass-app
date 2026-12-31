@@ -64,9 +64,16 @@ footer button { flex: 1; min-height: 52px; }
 #kennzahlen b { font-size: .95rem; white-space: nowrap; }
 #flaeche { flex: 1; min-height: 0; position: relative; background: var(--weiss) radial-gradient(circle, var(--raster) 1px, transparent 1.2px) 0 0 / 20px 20px; }
 #blatt { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
-#undo, #entfernen { position: absolute; bottom: 8px; font-size: .85rem; min-height: 38px; }
-#undo { right: 8px; }
-#entfernen { left: 8px; color: var(--laser); }
+/* Knöpfe unter der Zeichnung, damit sie keine Maße verdecken: links, Mitte, rechts */
+#leiste { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; padding: 4px 8px 2px; background: var(--weiss); border-top: 1px solid var(--kante); }
+#leiste button { min-height: 40px; padding: 0 10px; font-size: .85rem; white-space: nowrap; }
+#entfernen, #neuziehen { grid-area: 1 / 1; justify-self: start; }
+#entfernen { color: var(--laser); }
+#winkel { grid-area: 1 / 2; }
+#winkel[aria-pressed=true] { background: var(--akzent); border-color: var(--akzent); color: var(--weiss); }
+#undo { grid-area: 1 / 3; justify-self: end; }
+/* Querformat am Handy: sonst bleibt für die Zeichnung keine Höhe */
+@media (max-height: 480px) { #flaeche { min-height: min(200px, 32dvh); } #panel { min-height: 0; overflow-y: auto; } }
 
 #panel { background: var(--weiss); border-top: 1px solid var(--kante); border-radius: 18px 18px 0 0; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -4px 18px rgb(23 32 43 / .08); }
 .reihe { display: flex; gap: 8px; margin-top: 8px; }
@@ -114,7 +121,6 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 #einstellungen i { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1px solid var(--leise); }
 .link + .link { margin-top: 4px; }
 [data-thema=dunkel] .handy > rect:first-child { stroke: var(--leise); stroke-width: 2; }
-#neuziehen { position: absolute; left: 8px; top: 8px; font-size: .85rem; min-height: 38px; }
 .bild { width: 100%; height: auto; background: var(--grund); border-radius: 12px; }
 .strecke { stroke: #97a6b8; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 2 12; }
 .wellen { stroke: var(--fenster); stroke-width: 4; stroke-linecap: round; opacity: 0; }
@@ -149,13 +155,11 @@ svg text.wahl { fill: var(--laser); }
 .vorschau { fill: rgb(224 48 43 / .08); stroke: var(--laser); stroke-width: 2px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .bogen { fill: none; stroke: var(--fenster); }
 svg text.winkel { fill: var(--fenster); }
-#winkel { position: absolute; right: 8px; top: 8px; font-size: .85rem; min-height: 38px; }
 .nadel { fill: var(--laser); }
 svg text.ecke { fill: #fff; stroke: var(--tinte); }
 .vorschau { fill: rgb(224 48 43 / .08); stroke: var(--laser); stroke-width: 2px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .bogen { fill: none; stroke: var(--fenster); }
 svg text.winkel { fill: var(--fenster); }
-#winkel { position: absolute; right: 8px; top: 8px; font-size: .85rem; min-height: 38px; }
 svg text.nadel { fill: var(--weiss); }
 .notiz { margin: 8px 0 0; padding: 8px 10px; background: var(--grund); border-radius: 8px; font-size: .9rem; white-space: pre-wrap; max-height: 5.5em; overflow: auto; }
 /* Wandansicht */
@@ -176,7 +180,7 @@ rect.fenster { fill: var(--glas); stroke: var(--fenster); }
 [data-schrift] #kennzahlen div { display: flex; flex: 1 1 50%; flex-wrap: wrap; align-items: baseline; column-gap: 6px; padding: 3px 8px; }
 [data-schrift] #flaeche { min-height: min(200px, 32dvh); }
 [data-schrift] #panel { min-height: 0; overflow-y: auto; }
-[data-schrift] #flaeche button { font-size: 15px; line-height: 1.2; max-width: calc(50% - 12px); padding: 0 10px; }
+[data-schrift] #leiste button { font-size: 15px; padding: 0 8px; }
 [data-schrift] .wert { font-size: 1.75rem; white-space: nowrap; }
 [data-schrift] .reihe button { flex: 1 1 auto; min-width: min-content; }
 [data-schrift] .reihe.felder button { flex-basis: 0; }
@@ -184,3 +188,5 @@ rect.fenster { fill: var(--glas); stroke: var(--fenster); }
 [data-schrift] #titel { font-size: 19px; padding: 0; }
 [data-schrift] #verbinden { font-size: 14px; padding: 0 10px; }
 [data-schrift] #start, [data-schrift] #wolke { padding: 0 5px; }
+/* Sehr schmale Handys: alle drei Knöpfe in eine Zeile */
+@media (max-width: 350px) { #leiste { gap: 4px; padding: 4px 4px 2px; } :root #leiste button { padding: 0 4px; font-size: 13px; } }

@@ -589,10 +589,10 @@ function zeigen() {
   $('liste').hidden = editor;
   $('editor').hidden = !editor;
   $('kennzahlen').hidden = s !== 'raum';
-  $('entfernen').hidden = $('winkel').hidden = s !== 'raum';
-  $('winkel').textContent = mitWinkeln ? 'Winkel ausblenden' : 'Winkel anzeigen';
+  $('winkel').hidden = s !== 'raum';
   $('winkel').setAttribute('aria-pressed', mitWinkeln);
   $('neuziehen').hidden = !(s === 'raum' && ziel?.art === 'wand');
+  $('entfernen').hidden = s !== 'raum' || !$('neuziehen').hidden;
   if (editor) $('aktion').replaceChildren();
   if (s === 'projekte') zeigeProjekte();
   else if (s === 'raeume') zeigeRaeume();
@@ -765,6 +765,14 @@ function treffer(q) {
 }
 
 let spur = null, stiftBenutzt = false;
+// War etwas anderes ausgewählt, wechselt das Panel erst beim Loslassen: Es kann dabei höher oder
+// niedriger werden, und dann würde die Zeichnung unter dem Finger verrutschen
+function beimZiehen(neu) {
+  spur.panelBleibt ??= !(ziel?.art === neu.art && ziel.k === neu.k && ziel.j === neu.j);
+  ziel = neu;
+  zeichneRaum();
+  if (!spur.panelBleibt) (ansicht.seite === 'wand' ? zeigeWandPanel : zeigePanel)();
+}
 $('blatt').addEventListener('pointerdown', e => {
   if (e.pointerType === 'pen') stiftBenutzt = true;
   // Wer mit Stift zeichnet, legt oft die Hand auf: Berührungen dann ignorieren
@@ -818,25 +826,19 @@ $('blatt').addEventListener('pointermove', e => {
     el.x = runde(el.von === 'r' ? L - x : x);
     el.y = runde(Math.max(0, Math.min(H, s.y - (q[1] - start[1]))));
     el.gemessen = { x: false, y: false };
-    ziel = { art: 'elem', k: s.bauteil, feld: el.von };
-    zeichneRaum();
-    zeigeWandPanel();
+    beimZiehen({ art: 'elem', k: s.bauteil, feld: el.von });
   } else if (spur.schieben?.k != null && spur.bewegt) {
     const m = raum().marken[spur.schieben.k], box = rahmen(loese(raum()));
     m.x = (q[0] - box.x) / box.b;
     m.y = (q[1] - box.y) / box.h;
-    ziel = { art: 'marke', k: spur.schieben.k };
-    zeichneRaum();
-    zeigePanel();
+    beimZiehen({ art: 'marke', k: spur.schieben.k });
   } else if (spur.schieben && spur.bewegt) {
     // Tür oder Fenster entlang der Wand verschieben
     const s = spur.schieben, o = raum().oeffnungen[s.j], start = spur.punkte[0];
     o.a = Math.max(0, s.ab + (q[0] - start[0]) * s.ux + (q[1] - start[1]) * s.uy);
     o.a = Math.round(lage(raum(), loese(raum()), o).ab * 100) / 100;
     o.gemessen.a = false;
-    ziel = { art: 'oeff', j: s.j, feld: 'a' };
-    zeichneRaum();
-    zeigePanel();
+    beimZiehen({ art: 'oeff', j: s.j, feld: 'a' });
   }
 });
 $('blatt').addEventListener('pointerup', e => {
@@ -871,7 +873,12 @@ $('blatt').addEventListener('pointerup', e => {
     zeigen();
   }
 });
-$('blatt').addEventListener('pointercancel', () => { spur = null; $('vorschau')?.remove(); });
+$('blatt').addEventListener('pointercancel', () => {
+  const gezogen = spur?.schieben && spur.bewegt;
+  spur = null;
+  $('vorschau')?.remove();
+  if (gezogen) zeigen();
+});
 
 // ---- PDF ----
 // auswahl: [{ p: Projekt, raeume: [...] }]
