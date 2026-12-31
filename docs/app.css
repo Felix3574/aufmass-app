@@ -172,6 +172,10 @@ rect.fenster { fill: var(--glas); stroke: var(--fenster); }
 .wippe { fill: none; stroke: var(--tinte); }
 .hilf { stroke: var(--laser); stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; stroke-width: 1.5px; }
 .reihe.breit button { min-height: 48px; }
+/* Hintergrund der Zeichnung; ohne Einstellung Punkte */
+[data-raster=karo] #flaeche { background: var(--weiss) linear-gradient(var(--kante) 1px, transparent 1px) 0 0 / 20px 20px; background-image: linear-gradient(var(--kante) 1px, transparent 1px), linear-gradient(90deg, var(--kante) 1px, transparent 1px); }
+[data-raster=ohne] #flaeche { background: var(--weiss); }
+[data-ecken=eckig] :is(button, dialog, dialog input, dialog textarea, #panel, #toast, .notiz, .bild, #einstellungen label) { border-radius: 2px; }
 /* Größere Schrift. Bei Normal bleibt alles wie ohne Einstellung */
 :root[data-schrift=gross] { font-size: 112.5%; }
 :root[data-schrift=sehrgross] { font-size: 125%; }

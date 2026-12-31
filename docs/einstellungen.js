@@ -5,10 +5,18 @@ const EINSTELLUNGEN = 'aufmass-einstellungen';
 // Weiße Schrift muss auf jeder Farbe gut lesbar sein; kein Rot, das steht für Maße und Löschen
 const WAHL = {
   darstellung: { geraet: 'Wie das Gerät', hell: 'Hell', dunkel: 'Dunkel' },
-  farbe: { blaugrau: 'Blaugrau', blau: 'Blau', gruen: 'Grün', violett: 'Violett', braun: 'Braun' },
+  farbe: { blaugrau: 'Blaugrau', blau: 'Blau', gruen: 'Grün', violett: 'Violett', braun: 'Braun', petrol: 'Petrol', beere: 'Beere', anthrazit: 'Anthrazit' },
   schrift: { normal: 'Normal', gross: 'Groß', sehrgross: 'Sehr groß' },
+  raster: { punkte: 'Punkte', karo: 'Karo', ohne: 'Ohne' },
+  waende: { normal: 'Normal', fein: 'Fein', kraeftig: 'Kräftig' },
+  masse: { normal: 'Normal', gross: 'Groß' },
+  ecken: { rund: 'Rund', eckig: 'Eckig' },
 };
-const FARBTON = { blaugrau: '#2b3a4d', blau: '#1d4f8c', gruen: '#22603f', violett: '#55407a', braun: '#6b4a2b' };
+const FARBTON = { blaugrau: '#2b3a4d', blau: '#1d4f8c', gruen: '#22603f', violett: '#55407a', braun: '#6b4a2b', petrol: '#14606b', beere: '#8a2f5c', anthrazit: '#333a40' };
+const WANDFAKTOR = { normal: 1, fein: 0.6, kraeftig: 1.5 };
+const MASSFAKTOR = { normal: 1, gross: 1.25 };
+// Nur für die Zeichnung am Bildschirm; PDF und Vorschaubilder bleiben unverändert
+const zeichenStil = () => ({ wandfaktor: WANDFAKTOR[einstellung.waende], massfaktor: MASSFAKTOR[einstellung.masse] });
 
 let einstellung = {};
 try { einstellung = JSON.parse(localStorage.getItem(EINSTELLUNGEN)) ?? {}; } catch { /* Voreinstellung */ }
@@ -18,11 +26,13 @@ einstellung = Object.fromEntries(Object.entries(WAHL).map(([art, werte]) =>
 
 const geraetDunkel = matchMedia('(prefers-color-scheme: dark)');
 function anwenden() {
-  const { darstellung, farbe, schrift } = einstellung, wurzel = document.documentElement;
+  const { darstellung, farbe, schrift, raster, ecken } = einstellung, wurzel = document.documentElement;
   wurzel.dataset.thema = darstellung === 'dunkel' || (darstellung === 'geraet' && geraetDunkel.matches) ? 'dunkel' : 'hell';
   wurzel.style.setProperty('--haupt', FARBTON[farbe]);
   if (schrift === 'normal') delete wurzel.dataset.schrift;
   else wurzel.dataset.schrift = schrift;
+  wurzel.dataset.raster = raster;
+  wurzel.dataset.ecken = ecken;
   document.querySelector('meta[name=theme-color]').content = FARBTON[farbe];
 }
 anwenden();

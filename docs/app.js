@@ -401,9 +401,9 @@ function warnung(raumdaten) {
 let letzteWarnung = '';
 function zeichneRaum() {
   if (ansicht.seite === 'zeichnen') return freiblatt();
-  if (ansicht.seite === 'wand') return void wandansicht($('blatt'), raum(), ansicht.w, { ...groesse(), ziel });
-  const { g, u } = grundriss($('blatt'), raum(), { ...groesse(), ziel });
-  if (mitWinkeln) winkelZeichnen($('blatt'), g.punkte, u);
+  if (ansicht.seite === 'wand') return void wandansicht($('blatt'), raum(), ansicht.w, { ...groesse(), ziel, ...zeichenStil() });
+  const { g, u } = grundriss($('blatt'), raum(), { ...groesse(), ziel, ...zeichenStil() });
+  if (mitWinkeln) winkelZeichnen($('blatt'), g.punkte, u, zeichenStil().massfaktor);
   // Anfasser an den Ecken, zum Verschieben
   for (const [cx, cy] of g.punkte) $('blatt').append(element('circle', { cx, cy, r: 6 * u, class: 'ecke', 'stroke-width': 2 * u }));
 }

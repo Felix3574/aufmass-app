@@ -92,7 +92,7 @@ function element(name, attribute, text) {
 const strecke = (a, b, klasse, dicke) => element('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: klasse, 'stroke-width': dicke });
 
 // Innenwinkel an jeder Ecke, mit kleinem Bogen
-function winkelZeichnen(ziel, punkte, u) {
+function winkelZeichnen(ziel, punkte, u, massfaktor = 1) {
   const n = punkte.length, sinn = Math.sign(umlauf(punkte)) || 1;
   punkte.forEach((e, i) => {
     const v = punkte[(i + n - 1) % n], w = punkte[(i + 1) % n];
@@ -102,13 +102,13 @@ function winkelZeichnen(ziel, punkte, u) {
     const ort = (w2, r) => [e[0] + Math.cos(w2) * r * u, e[1] + Math.sin(w2) * r * u];
     ziel.append(element('path', { d: `M${ort(zuW, 16)} A${16 * u} ${16 * u} 0 ${winkel > Math.PI ? 1 : 0} ${sinn > 0 ? 1 : 0} ${ort(zuV, 16)}`, class: 'bogen', 'stroke-width': 1.5 * u }));
     const [x, y] = ort(zuW + sinn * winkel / 2, 32);
-    ziel.append(element('text', { x, y, class: 'winkel', 'font-size': 12 * u }, Math.round(winkel * 180 / Math.PI) + '°'));
+    ziel.append(element('text', { x, y, class: 'winkel', 'font-size': 12 * massfaktor * u }, Math.round(winkel * 180 / Math.PI) + '°'));
   });
 }
 
 // Zeichnet den Grundriss in ein Feld von breite × hoehe Bildpunkten.
 // u = Meter je Bildpunkt, damit Schrift und Linien immer gleich groß erscheinen.
-function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {
+function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false, wandfaktor = 1, massfaktor = 1 }) {
   const g = loese(raum);
   // Nach außen öffnende Türen brauchen auch Platz
   const ecken = [...g.punkte, ...(raum.oeffnungen ?? []).filter(o => o.typ === 'tuer' && o.richtung === 'aussen').map(o => tuerLage(raum, g, o).auf)];
@@ -124,7 +124,7 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {
   g.punkte.forEach((a, i) => {
     const b = g.punkte[(i + 1) % g.punkte.length];
     const gewaehlt = ziel?.art === 'wand' && ziel.i === i;
-    svg.append(strecke(a, b, gewaehlt ? 'wand wahl' : 'wand', (klein ? 2.5 : gewaehlt ? 8 : 5) * u));
+    svg.append(strecke(a, b, gewaehlt ? 'wand wahl' : 'wand', (klein ? 2.5 : (gewaehlt ? 8 : 5) * wandfaktor) * u));
     if (klein) return;
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const nx = (b[1] - a[1]) / l * sinn, ny = -(b[0] - a[0]) / l * sinn;   // nach außen
@@ -132,7 +132,7 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {
     let winkel = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
     if (winkel >= 90) winkel -= 180;
     if (winkel < -90) winkel += 180;
-    const beschrifte = ([x, y], text, klasse, px) => svg.append(element('text', { x, y, class: klasse, 'font-size': px * u, transform: `rotate(${winkel} ${x} ${y})` }, text));
+    const beschrifte = ([x, y], text, klasse, px) => svg.append(element('text', { x, y, class: klasse, 'font-size': px * massfaktor * u, transform: `rotate(${winkel} ${x} ${y})` }, text));
     const mitte = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     // Maßlinie außen mit Endstrichen; an Innenecken kürzen, damit sich nichts kreuzt
     const n = g.punkte.length;
@@ -155,7 +155,7 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false }) {
     const { von, bis, ux, uy } = lage(raum, g, o);
     const gewaehlt = ziel?.art === 'oeff' && ziel.j === j ? ' wahl' : '';
     const ix = -uy * sinn, iy = ux * sinn;   // nach innen
-    svg.append(strecke(von, bis, 'luecke', (klein ? 3 : 9) * u));
+    svg.append(strecke(von, bis, 'luecke', (klein ? 3 : Math.max(9, 5 * wandfaktor + 2)) * u));
     if (o.typ === 'fenster') {
       for (const d of klein ? [0] : [-3, 3]) {
         svg.append(strecke([von[0] + ix * d * u, von[1] + iy * d * u], [bis[0] + ix * d * u, bis[1] + iy * d * u], 'fenster' + gewaehlt, (gewaehlt ? 3 : 1.5) * u));

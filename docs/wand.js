@@ -10,16 +10,16 @@ const RAHMEN = 0.08;   // Breite eines Einsatzes in Metern
 // Mitte eines Bauteils, in Metern von der linken Ecke
 const mitteX = (el, L) => el.von === 'r' ? L - el.x : el.x;
 
-function wandansicht(svg, raum, w, { breite, hoehe, ziel = null }) {
+function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1, massfaktor = 1 }) {
   const g = loese(raum), L = g.laengen[w], H = raum.h ?? 2.5;
   const rand = 44;
   const u = Math.max(L / (breite - 2 * rand), H / (hoehe - 2 * rand));
   svg.setAttribute('viewBox', [L / 2 - breite * u / 2, H / 2 - hoehe * u / 2, breite * u, hoehe * u].join(' '));
   const rechteck = (x, y, b, h, klasse, dicke) => svg.append(element('rect', { x, y, width: b, height: h, class: klasse, 'stroke-width': dicke * u }));
-  const schrift = (x, y, text, klasse = '', px = 13, winkel = 0) => svg.append(element('text', { x, y, class: klasse, 'font-size': px * u, transform: `rotate(${winkel} ${x} ${y})` }, text));
+  const schrift = (x, y, text, klasse = '', px = 13, winkel = 0) => svg.append(element('text', { x, y, class: klasse, 'font-size': px * massfaktor * u, transform: `rotate(${winkel} ${x} ${y})` }, text));
   svg.replaceChildren();
   rechteck(0, 0, L, H, 'wandflaeche', 2);
-  svg.append(strecke([-10 * u, H], [L + 10 * u, H], 'wand', 5 * u));
+  svg.append(strecke([-10 * u, H], [L + 10 * u, H], 'wand', 5 * wandfaktor * u));
   schrift(L / 2, H + 20 * u, g.fest ? `${zahl(L)} m` : 'Wandlänge noch offen', g.fest ? '' : 'grau');
   schrift(-18 * u, H / 2, raum.h ? `${zahl(H)} m` : 'Höhe offen', raum.h ? '' : 'grau', 13, -90);
 
