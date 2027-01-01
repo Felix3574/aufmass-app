@@ -60,7 +60,9 @@ function lage(raum, g, o) {
   const a = g.punkte[o.wand], b = g.punkte[(o.wand + 1) % g.punkte.length];
   const L = g.laengen[o.wand], ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
   const breite = Math.min(o.b, L);
-  const ab = Math.max(0, Math.min(L - breite, o.a ?? (L - breite) / 2));
+  // o.a ist der Abstand zur linken Ecke, bei von = 'r' zur rechten
+  const links = o.a == null ? (L - breite) / 2 : o.von === 'r' ? L - breite - o.a : o.a;
+  const ab = Math.max(0, Math.min(L - breite, links));
   const von = [a[0] + ux * ab, a[1] + uy * ab];
   return { von, bis: [von[0] + ux * breite, von[1] + uy * breite], ux, uy, breite, ab };
 }
@@ -156,11 +158,12 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false, wandf
       const L = g.laengen[i], stuecke = [];
       let bisher = 0;
       for (const { o, ab, breite: br } of offen) {
-        if (ab - bisher > 0.005) stuecke.push({ von: bisher, bis: ab, gemessen: bisher === 0 && o.gemessen?.a });
+        if (ab - bisher > 0.005) stuecke.push({ von: bisher, bis: ab, gemessen: bisher === 0 && o.gemessen?.a && o.von !== 'r' });
         stuecke.push({ von: ab, bis: ab + br, gemessen: o.gemessen?.b });
         bisher = Math.max(bisher, ab + br);
       }
-      if (L - bisher > 0.005) stuecke.push({ von: bisher, bis: L, gemessen: false });
+      const letzte = offen.at(-1).o;
+      if (L - bisher > 0.005) stuecke.push({ von: bisher, bis: L, gemessen: letzte.gemessen?.a && letzte.von === 'r' });
       const punkt = m => [a[0] + (b[0] - a[0]) / l * m, a[1] + (b[1] - a[1]) / l * m];
       for (const t of stuecke) masslinie(punkt(t.von), punkt(t.bis), 16);
       // Kurze Stücke: Zahlen auseinanderschieben, in Leserichtung der Schrift

@@ -74,7 +74,7 @@ function raumZusammen(h, d, alt) {
   return objekt(h, d, alt, {
     masse: jeStelle,
     wandnotizen: jeStelle,
-    oeffnungen: (a, b, c) => liste(a, b, c, 'oeffnung', (x, y, z) => objekt(x, y, z)),
+    oeffnungen: (a, b, c) => liste(a, b, c, 'oeffnung', (x, y, z) => objekt(x, y, z, { gemessen: objekt }, ['a', 'von'])),
     elemente: (a, b, c) => liste(a, b, c, 'bauteil', (x, y, z) => objekt(x, y, z, {}, ['wand', 'von', 'x', 'y', 'gemessen'])),
     marken: (a, b, c) => liste(a, b, c, 'marke', (x, y, z) => objekt(x, y, z, {}, ['x', 'y'])),
   });

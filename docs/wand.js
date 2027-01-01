@@ -121,10 +121,11 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
     const oben = [];
     let bisher = 0;
     for (const { o, ab, breite: b } of oeffnungen) {
-      oben.push(stueck(bisher, ab, bisher === 0 && o.gemessen.a), stueck(ab, ab + b, o.gemessen.b));
+      oben.push(stueck(bisher, ab, bisher === 0 && o.gemessen.a && o.von !== 'r'), stueck(ab, ab + b, o.gemessen.b));
       bisher = Math.max(bisher, ab + b);
     }
-    oben.push(stueck(bisher, L, false));
+    const letzte = oeffnungen.at(-1)?.o;
+    oben.push(stueck(bisher, L, letzte?.gemessen.a && letzte.von === 'r'));
     kette(sinnvoll(oben), -14 * u, false);
     spalten.forEach((o, i) => {
       const unterkante = H - o.br, oberkante = unterkante - Math.min(o.h, unterkante);

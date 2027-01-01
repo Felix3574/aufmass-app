@@ -13,7 +13,7 @@ const STANDARD = {
   tuer: { b: 0.885, h: 2.01, br: 0 },
   fenster: { b: 1.2, h: 1.2, br: 0.9 },
 };
-const NAMEN = { tuer: 'Tür', fenster: 'Fenster', b: 'Breite', h: 'Höhe', a: 'Abstand links', br: 'Brüstung' };
+const NAMEN = { tuer: 'Tür', fenster: 'Fenster', b: 'Breite', h: 'Höhe', a: 'Abstand links', ar: 'Abstand rechts', br: 'Brüstung' };
 
 // Ältere Räume ergänzen und auf gleichen Umlaufsinn bringen ("links" = von innen gesehen)
 function anpassen(raum) {
@@ -217,7 +217,13 @@ function zielWert() {
   if (ziel.art === 'wand') return r.masse[ziel.i];
   if (ziel.art === 'hoehe') return r.h;
   const o = r.oeffnungen[ziel.j];
-  return ziel.feld === 'a' ? lage(r, loese(r), o).ab : o[ziel.feld];
+  return ziel.feld === 'a' || ziel.feld === 'ar' ? abstand(r, o, ziel.feld) : o[ziel.feld];
+}
+
+// Abstand einer Öffnung zur linken ('a') oder rechten ('ar') Ecke, von innen gesehen
+function abstand(r, o, feld) {
+  const g = loese(r), { ab, breite } = lage(r, g, o);
+  return feld === 'a' ? ab : g.laengen[o.wand] - ab - breite;
 }
 
 const nimmtMass = () => ['raum', 'wand'].includes(ansicht.seite) && ['wand', 'hoehe', 'oeff', 'elem'].includes(ziel?.art);
@@ -275,8 +281,11 @@ function setzeWert(wert) {
     if (wert != null) { if (ansicht.seite === 'raum') waehleOffene(0); else ziel = null; }
   } else {
     const o = r.oeffnungen[ziel.j];
-    o[ziel.feld] = wert;
-    o.gemessen[ziel.feld] = wert != null;
+    // 'a' zählt von der Ecke, von der zuletzt gemessen wurde
+    const feld = ziel.feld === 'ar' ? 'a' : ziel.feld;
+    if (feld === 'a') o.von = ziel.feld === 'ar' ? 'r' : 'l';
+    o[feld] = wert;
+    o.gemessen[feld] = wert != null;
     // Nach der Breite gleich die Höhe
     if (ziel.feld === 'b' && !o.gemessen.h) ziel = { ...ziel, feld: 'h' };
   }
@@ -296,7 +305,7 @@ async function tippeWert() {
   if (text === null) return;
   if (text === '') { if (!['oeff', 'elem'].includes(ziel.art)) setzeWert(null); return; }
   const meter = Number(text.replace(',', '.'));
-  if (meter > 0 || (meter === 0 && ['a', 'br'].includes(ziel.feld))) setzeWert(meter);
+  if (meter > 0 || (meter === 0 && ['a', 'ar', 'br'].includes(ziel.feld))) setzeWert(meter);
   else toast('Bitte eine Zahl eingeben, zum Beispiel 3,45.');
 }
 
@@ -348,10 +357,12 @@ function zeigePanel() {
   } else if (ziel?.art === 'oeff') {
     const o = r.oeffnungen[ziel.j];
     inhalt.push(kopf(`${NAMEN[o.typ]} in Wand ${buchstabe(o.wand)}`, 'Feld antippen, dann messen', wertTaste()));
-    const felder = (o.typ === 'fenster' ? ['b', 'h', 'a', 'br'] : ['b', 'h', 'a']).map(feld => {
-      const wert = feld === 'a' ? lage(r, loese(r), o).ab : o[feld];
+    const felder = (o.typ === 'fenster' ? ['b', 'h', 'a', 'ar', 'br'] : ['b', 'h', 'a', 'ar']).map(feld => {
+      const seite = feld === 'a' || feld === 'ar';
+      const wert = seite ? abstand(r, o, feld) : o[feld];
+      const gemessen = seite ? o.gemessen.a && (o.von === 'r') === (feld === 'ar') : o.gemessen[feld];
       return h('button', {
-        className: [ziel.feld === feld ? 'aktiv' : '', o.gemessen[feld] ? '' : 'schaetz'].join(' '),
+        className: [ziel.feld === feld ? 'aktiv' : '', gemessen ? '' : 'schaetz'].join(' '),
         onclick: () => { ziel = { ...ziel, feld }; zeigen(); },
       }, h('small', { textContent: NAMEN[feld] }), h('b', { textContent: zahl(wert) }));
     });
@@ -944,6 +955,7 @@ $('blatt').addEventListener('pointermove', e => {
   } else if (spur.schieben && spur.bewegt) {
     // Tür oder Fenster entlang der Wand verschieben
     const s = spur.schieben, o = raum().oeffnungen[s.j], start = spur.punkte[0];
+    o.von = 'l';
     o.a = Math.max(0, s.ab + (q[0] - start[0]) * s.ux + (q[1] - start[1]) * s.uy);
     o.a = Math.round(lage(raum(), loese(raum()), o).ab * 100) / 100;
     o.gemessen.a = false;
@@ -1017,10 +1029,10 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, deckblatt
           m != null ? zahl(m, 3) + ' m' : k.fest ? zahl(k.laengen[i], 3) + ' m' : '–',
           m != null ? 'gemessen' : k.fest ? 'berechnet' : 'offen']), [1, 2, 2]);
         if (r.oeffnungen.length) {
-          pdf.tabelle(['Öffnung', 'Breite (m)', 'Höhe (m)', 'Brüstung (m)', 'Abstand links (m)'], r.oeffnungen.map(o => {
+          pdf.tabelle(['Öffnung', 'Breite (m)', 'Höhe (m)', 'Brüstung (m)', 'Links (m)', 'Rechts (m)'], r.oeffnungen.map(o => {
             const m = feld => zahl(o[feld]) + (o.gemessen[feld] ? '' : ' *');
-            return [`${NAMEN[o.typ]} in ${buchstabe(o.wand)}`, m('b'), m('h'), o.typ === 'fenster' ? m('br') : '–', zahl(lage(r, k, o).ab) + (o.gemessen.a ? '' : ' *')];
-          }), [3, 2, 2, 2, 3]);
+            return [`${NAMEN[o.typ]} in ${buchstabe(o.wand)}`, m('b'), m('h'), o.typ === 'fenster' ? m('br') : '–', ...['a', 'ar'].map(f => zahl(abstand(r, o, f)) + (o.gemessen.a && (o.von === 'r') === (f === 'ar') ? '' : ' *'))];
+          }), [3, 2, 2, 2, 2, 2]);
           const tueren = r.oeffnungen.filter(o => o.typ === 'tuer');
           if (tueren.length) pdf.tabelle(['Tür', 'Anschlag (von innen gesehen)'], tueren.map(o => ['in ' + buchstabe(o.wand), tuerText(o)]), [1, 4]);
         }
@@ -1059,7 +1071,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, deckblatt
         const stern = (x, gemessen) => zahl(x) + ' m' + (gemessen ? '' : ' *');
         if (tabellen && offen.length) pdf.tabelle(['Öffnung', 'Von links', 'Breite', 'Von rechts', 'Höhe', 'Brüstung'], offen.map(o => {
           const { ab, breite: b } = lage(r, loese(r), o);
-          return [NAMEN[o.typ], stern(ab, o.gemessen.a), stern(b, o.gemessen.b), stern(L - (ab + b), false), stern(o.h, o.gemessen.h), o.typ === 'fenster' ? stern(o.br, o.gemessen.br) : '–'];
+          return [NAMEN[o.typ], stern(ab, o.gemessen.a && o.von !== 'r'), stern(b, o.gemessen.b), stern(L - (ab + b), o.gemessen.a && o.von === 'r'), stern(o.h, o.gemessen.h), o.typ === 'fenster' ? stern(o.br, o.gemessen.br) : '–'];
         }), [3, 2, 2, 2, 2, 2]);
         // Spalte nur, wenn an dieser Wand etwas notiert ist
         const mitNotiz = notizen && teile.some(({ el }) => el.notiz);
