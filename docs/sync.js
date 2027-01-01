@@ -58,6 +58,41 @@ function zusammenfuehren(hier, dort, basis) {
   });
 }
 
+// Jedes Foto ist eine eigene Datei im App-Ordner, damit nicht bei jeder Änderung alle übertragen werden
+async function fotosAbgleichen(token, projekte) {
+  const ids = fotoIds(projekte);
+  if (!ids.length) return;
+  const dort = new Map();
+  let seite = '';
+  do {
+    const q = new URLSearchParams({ spaces: 'appDataFolder', q: "name contains 'foto-'", fields: 'nextPageToken,files(id,name)', pageSize: '1000' });
+    if (seite) q.set('pageToken', seite);
+    const antwort = await (await drive(token, 'drive/v3/files?' + q)).json();
+    for (const f of antwort.files) dort.set(f.name, f.id);
+    seite = antwort.nextPageToken;
+  } while (seite);
+  let geholt = false;
+  for (const id of ids) {
+    const name = 'foto-' + id, hier = await fotoLaden(id);
+    if (hier && !dort.has(name)) {
+      await driveAnlegen(token, name, 'text/plain', hier);
+    } else if (!hier && dort.has(name)) {
+      const bild = await (await drive(token, `drive/v3/files/${dort.get(name)}?alt=media`)).text();
+      if (istFoto(bild)) { await fotoAblegen(id, bild); geholt = true; }
+    }
+  }
+  if (geholt && ansicht.seite === 'wand' && !$('foto').open && !spur) zeigen();
+}
+
+async function driveAnlegen(token, name, art, inhalt) {
+  const trenner = 'aufmass' + Date.now();
+  const teil = (typ, daten_) => `--${trenner}\r\nContent-Type: ${typ}; charset=UTF-8\r\n\r\n${daten_}\r\n`;
+  await drive(token, 'upload/drive/v3/files?uploadType=multipart', {
+    method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + trenner },
+    body: teil('application/json', JSON.stringify({ name, parents: ['appDataFolder'] })) + teil(art, inhalt) + `--${trenner}--`,
+  });
+}
+
 // leise: regelmäßiges Nachschauen, ohne die Anzeige flackern zu lassen
 async function abgleichen(token, leise = false) {
   if (laeuft) { if (!leise) nochmal = true; return; }
@@ -86,16 +121,12 @@ async function abgleichen(token, leise = false) {
       if (files.length) {
         await drive(token, `upload/drive/v3/files/${files[0].id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: inhalt });
       } else {
-        const trenner = 'aufmass' + Date.now();
-        const teil = (daten_) => `--${trenner}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${daten_}\r\n`;
-        await drive(token, 'upload/drive/v3/files?uploadType=multipart', {
-          method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + trenner },
-          body: teil(JSON.stringify({ name: DATEI, parents: ['appDataFolder'] })) + teil(inhalt) + `--${trenner}--`,
-        });
+        await driveAnlegen(token, DATEI, 'application/json', inhalt);
       }
     }
     localStorage.setItem(S_BASIS, JSON.stringify(neueBasis));
     localStorage.setItem(S_ZEIT, new Date().toISOString());
+    await fotosAbgleichen(token, ergebnis);
     offen = JSON.stringify(daten.projekte) !== JSON.stringify(ergebnis);
   } catch (e) {
     syncFehler = e.message;

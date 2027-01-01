@@ -4,8 +4,9 @@
 const SICHERUNG_STAND = 'aufmass-gesichert';
 
 // Als Textdatei, weil Android nur solche Dateiarten teilen lässt
-function sicherungsDatei() {
-  const inhalt = JSON.stringify({ app: 'aufmass', version: 1, projekte: daten.projekte });
+async function sicherungsDatei() {
+  const fotos = await fotosSammeln(fotoIds(daten.projekte));
+  const inhalt = JSON.stringify({ app: 'aufmass', version: 1, projekte: daten.projekte, fotos });
   return new File([inhalt], `Aufmass Sicherung ${new Date().toISOString().slice(0, 10)}.txt`, { type: 'text/plain' });
 }
 
@@ -24,8 +25,8 @@ function zeigeSicherung() {
   $('sicherung').showModal();
 }
 
-function herunterladen() {
-  const datei = sicherungsDatei();
+async function herunterladen() {
+  const datei = await sicherungsDatei();
   const a = h('a', { href: URL.createObjectURL(datei), download: datei.name });
   document.body.append(a);
   a.click();
@@ -36,7 +37,7 @@ function herunterladen() {
 }
 
 $('steilen').onclick = async () => {
-  const files = [sicherungsDatei()];
+  const files = [await sicherungsDatei()];
   if (!navigator.canShare?.({ files })) return herunterladen();
   try {
     await navigator.share({ files });
@@ -53,11 +54,12 @@ $('sdatei').onchange = async () => {
   const datei = $('sdatei').files[0];
   $('sdatei').value = '';
   if (!datei) return;
-  let projekte;
+  let projekte, fotos;
   try {
     const inhalt = JSON.parse(await datei.text());
     if (inhalt.app !== 'aufmass') throw new Error();
     projekte = inhalt.projekte;
+    fotos = Object.entries(inhalt.fotos ?? {}).filter(([, bild]) => istFoto(bild));
     // Jeder Raum muss sich berechnen lassen, sonst ist die Datei beschädigt
     projekte.forEach(p => { p.id ??= neueId(); p.raeume.forEach(r => kennzahlen(anpassen(r))); });
   } catch {
@@ -71,6 +73,9 @@ $('sdatei').onchange = async () => {
     ja: 'Einlesen',
   });
   if (!ok) return;
+  try {
+    for (const [id, bild] of fotos) await fotoAblegen(id, bild);
+  } catch { toast('Die Fotos konnten nicht gespeichert werden.'); }
   merken();
   for (const p of projekte) {
     const i = daten.projekte.findIndex(q => q.id === p.id);

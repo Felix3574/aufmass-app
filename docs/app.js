@@ -552,6 +552,36 @@ async function bauteilNotiz(k) {
   zeigen();
 }
 
+// Foto ansehen, aufnehmen, aus der Galerie wählen oder entfernen
+async function bauteilFoto(k) {
+  const el = raum().elemente[k], d = $('foto'), bild = d.querySelector('img');
+  const vorhanden = el.foto ? await fotoLaden(el.foto).catch(() => null) : null;
+  d.querySelector('h2').textContent = `Foto zu ${BAUTEILE[el.typ].name} ${k + 1}`;
+  d.querySelector('p').textContent = el.foto && !vorhanden ? 'Das Foto ist auf diesem Gerät noch nicht angekommen. Bitte mit Google Drive abgleichen.' : '';
+  bild.hidden = !vorhanden;
+  if (vorhanden) bild.src = vorhanden;
+  $('fentfernen').hidden = !el.foto;
+  $('fentfernen').onclick = () => { merken(); delete raum().elemente[k].foto; speichern(); d.close(); zeigen(); };
+  for (const feld of [$('fkamera'), $('fgalerie')]) feld.onchange = async () => {
+    const datei = feld.files[0];
+    feld.value = '';
+    if (!datei) return;
+    try {
+      const id = neueId();
+      await fotoAblegen(id, await verkleinern(datei));
+      navigator.storage?.persist?.();   // Fotos sollen bei knappem Speicher nicht gelöscht werden
+      merken();
+      raum().elemente[k].foto = id;
+      speichern();
+      d.close();
+      zeigen();
+    } catch {
+      d.querySelector('p').textContent = 'Das Foto konnte nicht gespeichert werden.';
+    }
+  };
+  d.showModal();
+}
+
 function zeigeWandPanel() {
   const r = raum(), L = loese(r).laengen[ansicht.w];
   const taste = (text, aktion, attribute = {}) => h('button', { textContent: text, onclick: aktion, ...attribute });
@@ -572,7 +602,8 @@ function zeigeWandPanel() {
       taste('+', mehr(1), { ariaLabel: 'Mehr Einsätze', disabled: el.anzahl === 5 }),
       taste('Entfernen', () => { merken(); r.elemente.splice(ziel.k, 1); ziel = null; speichern(); zeigen(); }, { className: 'gefahr' }),
       taste('Fertig', () => { ziel = null; zeigen(); }, { className: 'haupt' })));
-    inhalt.push(h('div', { className: 'reihe' }, taste(el.notiz ? 'Notiz ändern' : '+ Notiz', () => bauteilNotiz(ziel.k))));
+    inhalt.push(h('div', { className: 'reihe' }, taste(el.notiz ? 'Notiz ändern' : '+ Notiz', () => bauteilNotiz(ziel.k)),
+      taste(el.foto ? 'Foto ansehen' : '+ Foto', () => bauteilFoto(ziel.k))));
     if (el.notiz) inhalt.push(h('p', { className: 'notiz', textContent: el.notiz }));
   } else {
     if (ziel?.art === 'hoehe') inhalt.push(kopf('Raumhöhe', 'Vom Boden zur Decke messen', wertTaste()));
@@ -960,7 +991,7 @@ $('blatt').addEventListener('pointercancel', () => {
 
 // ---- PDF ----
 // auswahl: [{ p: Projekt, raeume: [...] }]
-function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung }) {
+function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, fotos = {} }) {
   const datum = new Date().toLocaleDateString('de-DE');
   const wert = (x, einheit) => x == null ? '–' : `${zahl(x)} ${einheit}`;
   const pdf = neuesPdf();
@@ -1034,6 +1065,8 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung }) {
           const links = mitteX(el, L);
           return [k + 1, `${BAUTEILE[el.typ].name}, ${el.anzahl}-fach`, stern(links, el.gemessen.x && el.von === 'l'), stern(L - links, el.gemessen.x && el.von === 'r'), stern(el.y, el.gemessen.y), ...(mitNotiz ? [el.notiz ?? ''] : [])];
         }), mitNotiz ? [1, 4, 2.4, 2.4, 2, 5] : [1, 4, 2, 2, 2]);
+        const bilder = teile.filter(({ el }) => fotos[el.foto]);
+        if (bilder.length) pdf.fotos(bilder.map(({ el, k }) => ({ bild: fotos[el.foto], text: `${k + 1}: ${BAUTEILE[el.typ].name}` })));
         pdf.text([offen.length ? 'Türen und Fenster: Maße von der Ecke bis zur Kante.' : '',
           teile.length ? 'Steckdosen und Schalter: Maße bis zur Mitte.' : '',
           'Von innen gesehen, Höhe ab Boden. * berechnet oder geschätzt, nicht gemessen.'].filter(Boolean).join(' '));
@@ -1075,19 +1108,22 @@ function pdfAuswahl(projekte) {
   d.addEventListener('close', () => {
     if (d.returnValue !== 'ja') return;
     const auswahl = gruppen.map(g => ({ p: g.p, raeume: g.p.raeume.filter((_, i) => g.raeume[i].box.checked) })).filter(a => a.raeume.length);
-    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked, elektro: $('mitElektro').checked, bemassung: $('mitBemassung').checked });
+    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked, elektro: $('mitElektro').checked, bemassung: $('mitBemassung').checked, mitFotos: $('mitFotos').checked });
   }, { once: true });
 }
 
-function pdfLaden(auswahl, inhalt) {
+async function pdfLaden(auswahl, { mitFotos, ...inhalt }) {
   const { p, raeume } = auswahl[0];
   const titel = auswahl.length > 1 ? 'Projekte' : raeume.length === 1 && p.raeume.length > 1 ? `${p.name} ${raeume[0].name}` : p.name;
   // Umlaute umschreiben, sonst geht der Dateiname beim Herunterladen verloren
   const sauber = titel.replace(/[äöüÄÖÜß]/g, c => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' })[c])
     .replace(/[^A-Za-z0-9 _-]/g, '-');
   const name = `Aufmass ${sauber} ${new Date().toISOString().slice(0, 10)}.pdf`;
-  pdfAufbauen(auswahl, inhalt).save(name);
-  toast(`„${name}“ liegt in deinen Downloads.`);
+  const ids = mitFotos ? fotoIds(auswahl.map(a => ({ raeume: a.raeume }))) : [];
+  const fotos = await fotosSammeln(ids).catch(() => ({}));
+  pdfAufbauen(auswahl, { ...inhalt, fotos }).save(name);
+  const fehlen = ids.length - Object.keys(fotos).length;
+  toast(`„${name}“ liegt in deinen Downloads.` + (fehlen ? ` ${fehlen} Foto(s) fehlen auf diesem Gerät.` : ''));
 }
 
 // ---- Start ----

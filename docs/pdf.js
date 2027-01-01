@@ -89,6 +89,20 @@ function neuesPdf() {
       planInsPdf(doc, svg, rand + breite - groesse, y, groesse);
       y += groesse + 3;
     },
+    // Fotos zu dritt nebeneinander, mit Beschriftung darunter
+    fotos(liste) {
+      const b = (breite - 8) / 3, h = 37;
+      for (let i = 0; i < liste.length; i += 3) {
+        platz(h + 8);
+        liste.slice(i, i + 3).forEach(({ bild, text }, j) => {
+          const m = doc.getImageProperties(bild), f = Math.min(b / m.width, h / m.height);
+          const x = rand + j * (b + 4);
+          doc.addImage(bild, 'JPEG', x, y, m.width * f, m.height * f);
+          schrift(9, 'normal', FARBEN.leise).text(text, x, y + h + 4);
+        });
+        y += h + 8;
+      }
+    },
     tabelle(kopf, zeilen, anteile) {
       const summe = anteile.reduce((a, b) => a + b);
       const spalten = anteile.map(a => a / summe * breite);
