@@ -10,6 +10,18 @@ const RAHMEN = 0.08;   // Breite eines Einsatzes in Metern
 // Mitte eines Bauteils, in Metern von der linken Ecke
 const mitteX = (el, L) => el.von === 'r' ? L - el.x : el.x;
 
+// Zeichengröße in Metern: mindestens 16 Bildpunkte, damit man das Zeichen erkennt, aber
+// nur so groß, dass sich Nachbarn nicht berühren, die in echt Abstand haben
+function zeichenGroesse(teile, L, u) {
+  let s = Math.max(RAHMEN, 16 * u);
+  teile.forEach((a, i) => teile.slice(i + 1).forEach(b => {
+    const dx = Math.abs(mitteX(a, L) - mitteX(b, L)), dy = Math.abs(a.y - b.y);
+    const platz = Math.max(2 * dx / (a.anzahl + b.anzahl), dy);
+    s = Math.min(s, Math.max(RAHMEN, platz * 0.8));
+  }));
+  return s;
+}
+
 // Beschriftungen, die zu dicht stehen, auseinanderschieben (orte aufsteigend sortiert)
 function entzerrt(orte, abstand) {
   const neu = [];
@@ -46,6 +58,7 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
   }
 
   if (ecken.length) massketten();
+  const s = zeichenGroesse(teile.map(t => t.el), L, u);
 
   teile.forEach(({ el, k }) => {
     const x = mitteX(el, L), y = H - el.y, halb = RAHMEN / 2;
@@ -59,8 +72,7 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
         schrift(x + 12 * u, (y + H) / 2, zahl(el.y), el.gemessen.y ? 'wahl' : 'grau', 13, -90);
       }
     }
-    // Mindestens 16 Bildpunkte groß, damit man das Zeichen erkennt
-    const s = Math.max(RAHMEN, 16 * u), links = x - el.anzahl * s / 2;
+    const links = x - el.anzahl * s / 2;
     for (let i = 0; i < el.anzahl; i++) {
       const cx = links + s * (i + 0.5);
       rechteck(cx - s / 2, y - s / 2, s, s, 'dose' + gewaehlt, gewaehlt ? 2.5 : 1.5);
