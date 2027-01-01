@@ -10,10 +10,10 @@ const RAHMEN = 0.08;   // Breite eines Einsatzes in Metern
 // Mitte eines Bauteils, in Metern von der linken Ecke
 const mitteX = (el, L) => el.von === 'r' ? L - el.x : el.x;
 
-// Zeichengröße in Metern: mindestens 16 Bildpunkte, damit man das Zeichen erkennt, aber
+// Zeichengröße in Metern: am Bildschirm mindestens 16 Bildpunkte (im PDF maßstäblich), damit man das Zeichen erkennt, aber
 // nur so groß, dass sich Nachbarn nicht berühren, die in echt Abstand haben
-function zeichenGroesse(teile, L, u) {
-  let s = Math.max(RAHMEN, 16 * u);
+function zeichenGroesse(teile, L, u, mindest) {
+  let s = Math.max(RAHMEN, mindest * u);
   teile.forEach((a, i) => teile.slice(i + 1).forEach(b => {
     const dx = Math.abs(mitteX(a, L) - mitteX(b, L)), dy = Math.abs(a.y - b.y);
     const platz = Math.max(2 * dx / (a.anzahl + b.anzahl), dy);
@@ -30,7 +30,7 @@ function entzerrt(orte, abstand) {
   return neu.map(n => n - schub);
 }
 
-function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1, massfaktor = 1, bemassung = true, zoom = null }) {
+function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1, massfaktor = 1, bemassung = true, zoom = null, mindest = 16 }) {
   const g = loese(raum), L = g.laengen[w], H = raum.h ?? 2.5;
   const teile = raum.elemente.map((el, k) => ({ el, k })).filter(t => t.el.wand === w);
   // Bemaßung: unten je eine Zeile ab linker und ab rechter Ecke, links die Höhen ab Boden
@@ -61,7 +61,7 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
   }
 
   if (ecken.length) massketten();
-  const s = zeichenGroesse(teile.map(t => t.el), L, u);
+  const s = zeichenGroesse(teile.map(t => t.el), L, u, mindest);
 
   teile.forEach(({ el, k }) => {
     const x = mitteX(el, L), y = H - el.y, halb = RAHMEN / 2;
@@ -78,11 +78,11 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
     const links = x - el.anzahl * s / 2;
     for (let i = 0; i < el.anzahl; i++) {
       const cx = links + s * (i + 0.5);
-      rechteck(cx - s / 2, y - s / 2, s, s, 'dose' + gewaehlt, gewaehlt ? 2.5 : 1.5);
+      rechteck(cx - s / 2, y - s / 2, s, s, 'dose' + gewaehlt, gewaehlt ? 2.5 : mindest ? 1.5 : 0.7);
       if (el.typ === 'steckdose') {
         for (const d of [-0.16, 0.16]) svg.append(element('circle', { cx: cx + d * s, cy: y, r: s * 0.08, class: 'loch' }));
       } else {
-        rechteck(cx - s * 0.22, y - s * 0.3, s * 0.44, s * 0.6, 'wippe', 1.2);
+        rechteck(cx - s * 0.22, y - s * 0.3, s * 0.44, s * 0.6, 'wippe', mindest ? 1.2 : 0.5);
       }
     }
     schrift(x, y - Math.max(halb, s / 2) - 9 * u - (gewaehlt && !bemassung ? 14 * u : 0), k + 1, gewaehlt ? 'wahl' : 'grau', 11);

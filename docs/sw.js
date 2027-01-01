@@ -5,7 +5,8 @@ self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c
 self.addEventListener('fetch', e => {
   // Nur die eigenen App-Dateien zwischenspeichern, nie Anfragen an Google
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(antwort => {
+  // no-cache: beim Server nachfragen, damit nach einer Änderung nicht alte und neue Dateien gemischt werden
+  e.respondWith(fetch(e.request.url, { cache: 'no-cache' }).then(antwort => {
     if (antwort.ok) { const kopie = antwort.clone(); caches.open(CACHE).then(c => c.put(e.request, kopie)); }
     return antwort;
   }).catch(() => caches.match(e.request)));

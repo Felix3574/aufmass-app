@@ -114,6 +114,8 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 #verbindung menu { justify-content: center; margin-top: 8px; }
 #sicherung button[type=button] { width: 100%; margin-bottom: 8px; min-height: 50px; }
 #sicherung > form > p { color: var(--leise); }
+#einstellungen .stand { color: var(--leise); font-size: .8rem; margin: 14px 0 0; }
+#flaeche { touch-action: none; }
 #einstellungen fieldset { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 12px 0 0; padding: 0; min-width: 0; }
 #einstellungen legend { color: var(--leise); font-size: .85rem; padding: 0; margin-bottom: 6px; }
 #einstellungen label { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; border: 2px solid var(--kante); border-radius: 10px; cursor: pointer; }

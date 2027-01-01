@@ -1002,9 +1002,11 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung }) {
         const teile = r.elemente.map((el, k) => ({ el, k })).filter(t => t.el.wand === w);
         if (!teile.length) return;
         const bild = element('svg', {});
-        wandansicht(bild, r, w, { breite: 560, hoehe: 340, bemassung });
+        // Blatthöhe nach der Form der Wand, damit die Zeichnung die Seitenbreite ausnutzt
+        const hoehe = Math.round(Math.max(340, Math.min(520, 430 * (r.h ?? 2.5) / k_laenge(r, w) + 170)));
+        wandansicht(bild, r, w, { breite: 560, hoehe, bemassung, mindest: 0 });
         pdf.seite(`${r.name}, Wand ${buchstabe(w)}`, `${p.name}, Steckdosen und Schalter, ${datum}`);
-        pdf.plan(bild, 560 / 340, 180);
+        pdf.plan(bild, 560 / hoehe, 180);
         const stern = (x, gemessen) => zahl(x) + ' m' + (gemessen ? '' : ' *');
         pdf.tabelle(['Nr.', 'Art', 'Von links', 'Von rechts', 'Höhe'], teile.map(({ el, k }) => {
           const L = k_laenge(r, w), links = mitteX(el, L);
