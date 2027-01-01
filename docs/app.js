@@ -1055,19 +1055,21 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, fotos = {
         pdf.kennwerte([['Wandlänge', wert(k.fest ? L : null, 'm')], ['Wandhöhe', wert(r.h, 'm')], ['Bruttowandfläche', wert(brutto, 'm²')], ['Nettowandfläche', wert(netto, 'm²')]], klein, 32);
         pdf.plan(bild, 560 / hoehe, 180);
         const stern = (x, gemessen) => zahl(x) + ' m' + (gemessen ? '' : ' *');
-        if (offen.length) pdf.tabelle(['Öffnung', 'Von links', 'Breite', 'Von rechts', 'Höhe', 'Brüstung'], offen.map(o => {
+        if (tabellen && offen.length) pdf.tabelle(['Öffnung', 'Von links', 'Breite', 'Von rechts', 'Höhe', 'Brüstung'], offen.map(o => {
           const { ab, breite: b } = lage(r, loese(r), o);
           return [NAMEN[o.typ], stern(ab, o.gemessen.a), stern(b, o.gemessen.b), stern(L - (ab + b), false), stern(o.h, o.gemessen.h), o.typ === 'fenster' ? stern(o.br, o.gemessen.br) : '–'];
         }), [3, 2, 2, 2, 2, 2]);
         // Spalte nur, wenn an dieser Wand etwas notiert ist
         const mitNotiz = notizen && teile.some(({ el }) => el.notiz);
-        if (teile.length) pdf.tabelle(['Nr.', 'Art', 'Von links', 'Von rechts', 'Höhe', ...(mitNotiz ? ['Notiz'] : [])], teile.map(({ el, k }) => {
+        if (tabellen && teile.length) pdf.tabelle(['Nr.', 'Art', 'Von links', 'Von rechts', 'Höhe', ...(mitNotiz ? ['Notiz'] : [])], teile.map(({ el, k }) => {
           const links = mitteX(el, L);
           return [k + 1, `${BAUTEILE[el.typ].name}, ${el.anzahl}-fach`, stern(links, el.gemessen.x && el.von === 'l'), stern(L - links, el.gemessen.x && el.von === 'r'), stern(el.y, el.gemessen.y), ...(mitNotiz ? [el.notiz ?? ''] : [])];
         }), mitNotiz ? [1, 4, 2.4, 2.4, 2, 5] : [1, 4, 2, 2, 2]);
+        // Ohne Maßtabellen bleiben die Notizen trotzdem erhalten
+        if (!tabellen && mitNotiz) pdf.tabelle(['Nr.', 'Art', 'Notiz'], teile.filter(({ el }) => el.notiz).map(({ el, k }) => [k + 1, BAUTEILE[el.typ].name, el.notiz]), [1, 3, 10]);
         const bilder = teile.filter(({ el }) => fotos[el.foto]);
         if (bilder.length) pdf.fotos(bilder.map(({ el, k }) => ({ bild: fotos[el.foto], text: `${k + 1}: ${BAUTEILE[el.typ].name}` })));
-        pdf.text([offen.length ? 'Türen und Fenster: Maße von der Ecke bis zur Kante.' : '',
+        if (tabellen) pdf.text([offen.length ? 'Türen und Fenster: Maße von der Ecke bis zur Kante.' : '',
           teile.length ? 'Steckdosen und Schalter: Maße bis zur Mitte.' : '',
           'Von innen gesehen, Höhe ab Boden. * berechnet oder geschätzt, nicht gemessen.'].filter(Boolean).join(' '));
       });
