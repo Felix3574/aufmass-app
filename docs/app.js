@@ -1004,16 +1004,15 @@ $('blatt').addEventListener('pointercancel', () => {
 
 // ---- PDF ----
 // auswahl: [{ p: Projekt, raeume: [...] }]
-// Der Grundriss soll so groß wie möglich aufs Blatt: hoch oder quer, je nach Form des Raums.
+// Der Grundriss soll so groß wie möglich aufs Blatt (immer Hochformat)
 const PDF_PUNKT = 0.28;   // mm je Bildpunkt der Zeichnung
 function grundrissBlatt(punkte) {
   const spanne = k => Math.max(...punkte.map(p => p[k])) - Math.min(...punkte.map(p => p[k]));
   const bw = spanne(0) || 1, bh = spanne(1) || 1, rand = 76 * PDF_PUNKT;   // Platz für die Maßketten
   // Nutzbare Fläche in mm; unten bleibt Platz für die Kennzahlen
-  const wahl = [{ quer: false, b: 182, h: 218 }, { quer: true, b: 269, h: 131 }]
-    .map(f => ({ ...f, massstab: Math.min((f.b - 2 * rand) / bw, (f.h - 2 * rand) / bh) }))
-    .sort((a, b) => b.massstab - a.massstab)[0];
-  return { quer: wahl.quer, b: wahl.b, h: Math.min(wahl.h, bh * wahl.massstab + 2 * rand) };
+  const b = 182, h = 218;
+  const massstab = Math.min((b - 2 * rand) / bw, (h - 2 * rand) / bh);
+  return { b, h: Math.min(h, bh * massstab + 2 * rand) };
 }
 
 function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, deckblatt, fotos = {} }) {
@@ -1034,7 +1033,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, d
       const k = kennzahlen(r), svg = element('svg', {});
       const blatt = grundrissBlatt(k.punkte);
       grundriss(svg, { ...r, ...(notizen ? {} : { marken: [], wandnotizen: [] }), ...(elektro ? {} : { elemente: [] }) }, { breite: blatt.b / PDF_PUNKT, hoehe: blatt.h / PDF_PUNKT });
-      pdf.seite(r.name, `${p.name}, ${datum}`, blatt.quer);
+      pdf.seite(r.name, `${p.name}, ${datum}`);
       pdf.plan(svg, blatt.b / blatt.h, blatt.b);
       pdf.tabelle(['Bodenfläche', 'Wandfläche', 'Umfang', 'Raumhöhe', 'Raumvolumen'],
         [[wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(k.fest ? k.umfang : null, 'm'), wert(r.h, 'm'), wert(k.volumen, 'm³')]], [1, 1, 1, 1, 1]);

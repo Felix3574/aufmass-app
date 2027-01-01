@@ -60,29 +60,23 @@ function planInsPdf(doc, svg, x, y, breite) {
 // Einfacher Seitenaufbau: Überschrift, Zeichnung, Tabellen, Text
 function neuesPdf() {
   const doc = new jspdf.jsPDF({ unit: 'mm', format: 'a4' });
-  const rand = 14;
-  let breite = 210 - 2 * rand, seitenhoehe = 297, y = rand, leer = true;
-  // Neue Seite hoch oder quer; die Maße gelten, bis die nächste Seite etwas anderes verlangt
-  const blatt = (quer = seitenhoehe === 210) => {
-    doc.addPage('a4', quer ? 'landscape' : 'portrait');
-    if (leer) doc.deletePage(1);
-    breite = (quer ? 297 : 210) - 2 * rand;
-    seitenhoehe = quer ? 210 : 297;
-    leer = false; y = rand;
-  };
-  const platz = h => { if (y + h > seitenhoehe - rand) blatt(); };
+  const rand = 14, breite = 210 - 2 * rand;
+  let y = rand, leer = true;
+  const platz = h => { if (y + h > 297 - rand) { doc.addPage(); y = rand; } };
   const schrift = (pt, art = 'normal', farbe = FARBEN.tinte) => doc.setFont('helvetica', art).setFontSize(pt).setTextColor(...farbe);
   return {
     doc,
-    seite(titel, unter, quer = false) {
-      blatt(quer);
+    seite(titel, unter) {
+      if (!leer) doc.addPage();
+      leer = false; y = rand;
       schrift(17, 'bold', FARBEN.haupt).text(titel, rand, y + 5);
       schrift(9, 'normal', FARBEN.leise).text(unter, rand, y + 11);
       doc.setDrawColor(...FARBEN.haupt).setLineWidth(0.6).line(rand, y + 14, rand + breite, y + 14);
       y += 19;
     },
     deckblatt(d, fotos, raumnamen) {
-      blatt(false);
+      if (!leer) doc.addPage();
+      leer = false; y = rand;
       // Bild einpassen, ohne es zu verzerren; gibt die genutzte Höhe zurück
       const bild = (daten_, x, oben, maxB, maxH, mittig) => {
         const m = doc.getImageProperties(daten_), f = Math.min(maxB / m.width, maxH / m.height);
@@ -155,7 +149,7 @@ function neuesPdf() {
         schrift(9, art);
         const texte = werte.map((w, i) => doc.splitTextToSize(String(w), spalten[i] - 3));
         const h = Math.max(...texte.map(t => t.length)) * 4 + 2.4;
-        platz(h);
+        if (y + h > 297 - rand) { doc.addPage(); y = rand; }
         let x = rand;
         texte.forEach((t, i) => { doc.text(t, x + 1.5, y + 4); x += spalten[i]; });
         y += h;
