@@ -545,6 +545,13 @@ function neuesBauteil(typ) {
   zeigen();
 }
 
+async function bauteilNotiz(k) {
+  const el = raum().elemente[k];
+  const text = await frage(`Notiz zu ${BAUTEILE[el.typ].name} ${k + 1}`, { wert: el.notiz ?? '', lang: true });
+  if (text !== null) { merken(); raum().elemente[k].notiz = text; speichern(); }
+  zeigen();
+}
+
 function zeigeWandPanel() {
   const r = raum(), L = loese(r).laengen[ansicht.w];
   const taste = (text, aktion, attribute = {}) => h('button', { textContent: text, onclick: aktion, ...attribute });
@@ -565,6 +572,8 @@ function zeigeWandPanel() {
       taste('+', mehr(1), { ariaLabel: 'Mehr Einsätze', disabled: el.anzahl === 5 }),
       taste('Entfernen', () => { merken(); r.elemente.splice(ziel.k, 1); ziel = null; speichern(); zeigen(); }, { className: 'gefahr' }),
       taste('Fertig', () => { ziel = null; zeigen(); }, { className: 'haupt' })));
+    inhalt.push(h('div', { className: 'reihe' }, taste(el.notiz ? 'Notiz ändern' : '+ Notiz', () => bauteilNotiz(ziel.k))));
+    if (el.notiz) inhalt.push(h('p', { className: 'notiz', textContent: el.notiz }));
   } else {
     if (ziel?.art === 'hoehe') inhalt.push(kopf('Raumhöhe', 'Vom Boden zur Decke messen', wertTaste()));
     else inhalt.push(kopf('Blick auf die Wand', 'Hinzufügen, dann verschieben oder messen'));
@@ -1008,10 +1017,12 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung }) {
         pdf.seite(`${r.name}, Wand ${buchstabe(w)}`, `${p.name}, Steckdosen und Schalter, ${datum}`);
         pdf.plan(bild, 560 / hoehe, 180);
         const stern = (x, gemessen) => zahl(x) + ' m' + (gemessen ? '' : ' *');
-        pdf.tabelle(['Nr.', 'Art', 'Von links', 'Von rechts', 'Höhe'], teile.map(({ el, k }) => {
+        // Spalte nur, wenn an dieser Wand etwas notiert ist
+        const mitNotiz = notizen && teile.some(({ el }) => el.notiz);
+        pdf.tabelle(['Nr.', 'Art', 'Von links', 'Von rechts', 'Höhe', ...(mitNotiz ? ['Notiz'] : [])], teile.map(({ el, k }) => {
           const L = k_laenge(r, w), links = mitteX(el, L);
-          return [k + 1, `${BAUTEILE[el.typ].name}, ${el.anzahl}-fach`, stern(links, el.gemessen.x && el.von === 'l'), stern(L - links, el.gemessen.x && el.von === 'r'), stern(el.y, el.gemessen.y)];
-        }), [1, 4, 2, 2, 2]);
+          return [k + 1, `${BAUTEILE[el.typ].name}, ${el.anzahl}-fach`, stern(links, el.gemessen.x && el.von === 'l'), stern(L - links, el.gemessen.x && el.von === 'r'), stern(el.y, el.gemessen.y), ...(mitNotiz ? [el.notiz ?? ''] : [])];
+        }), mitNotiz ? [1, 4, 2.4, 2.4, 2, 5] : [1, 4, 2, 2, 2]);
         pdf.text('Maße bis zur Mitte, von innen gesehen, Höhe ab Boden. * berechnet oder geschätzt, nicht gemessen.');
       });
     }

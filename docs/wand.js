@@ -85,7 +85,7 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
         rechteck(cx - s * 0.22, y - s * 0.3, s * 0.44, s * 0.6, 'wippe', mindest ? 1.2 : 0.5);
       }
     }
-    schrift(x, y - Math.max(halb, s / 2) - 9 * u - (gewaehlt && !bemassung ? 14 * u : 0), k + 1, gewaehlt ? 'wahl' : 'grau', 11);
+    schrift(x, y - Math.max(halb, s / 2) - 9 * u - (gewaehlt && !bemassung ? 14 * u : 0), k + 1 + (el.notiz && mindest ? ' ✎' : ''), gewaehlt ? 'wahl' : 'grau', 11);
   });
   return { g, u, L, H };
 
