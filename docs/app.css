@@ -220,8 +220,8 @@ rect.fenster { fill: var(--glas); stroke: var(--fenster); }
     linear-gradient(var(--mm2) 1px, transparent 1px), linear-gradient(90deg, var(--mm2) 1px, transparent 1px),
     linear-gradient(var(--mm1) 1px, transparent 1px), linear-gradient(90deg, var(--mm1) 1px, transparent 1px);
   background-size: 50px 50px, 50px 50px, 25px 25px, 25px 25px, 5px 5px, 5px 5px; }
-:root { --mm1: rgb(222 128 52 / .12); --mm2: rgb(222 128 52 / .22); --mm3: rgb(222 128 52 / .38); }
-:root[data-thema=dunkel] { --mm1: rgb(240 160 90 / .1); --mm2: rgb(240 160 90 / .2); --mm3: rgb(240 160 90 / .34); }
+:root { --mm1: rgb(96 110 128 / .10); --mm2: rgb(96 110 128 / .19); --mm3: rgb(96 110 128 / .34); }
+:root[data-thema=dunkel] { --mm1: rgb(170 185 205 / .08); --mm2: rgb(170 185 205 / .16); --mm3: rgb(170 185 205 / .28); }
 [data-raster=linien] :is(#flaeche, #evorschau), .m-linien { background-color: var(--weiss); background-image: linear-gradient(var(--kante) 1px, transparent 1px); background-size: 20px 20px; }
 .m-linien { background-size: 100% 9px; }
 [data-raster=ohne] :is(#flaeche, #evorschau), .m-ohne { background: var(--weiss); }
