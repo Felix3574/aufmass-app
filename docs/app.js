@@ -539,8 +539,8 @@ function bauteilBei(q) {
   let index = -1, weite = 26 * px;
   r.elemente.forEach((el, k) => {
     if (el.wand !== ansicht.w) return;
-    const halb = el.anzahl * Math.max(RAHMEN, 16 * px) / 2;
-    const d = Math.hypot(Math.max(0, Math.abs(q[0] - mitteX(el, L)) - halb), q[1] - (H - el.y));
+    const s = Math.max(RAHMEN, 16 * px);
+    const d = Math.hypot(Math.max(0, Math.abs(q[0] - mitteX(el, L)) - inBreite(el) * s / 2), Math.max(0, Math.abs(q[1] - (H - el.y)) - (inHoehe(el) - 1) * s / 2));
     if (d < weite) { weite = d; index = k; }
   });
   return index;
@@ -614,7 +614,8 @@ function zeigeWandPanel() {
       taste('Entfernen', () => { merken(); r.elemente.splice(ziel.k, 1); ziel = null; speichern(); zeigen(); }, { className: 'gefahr' }),
       taste('Fertig', () => { ziel = null; zeigen(); }, { className: 'haupt' })));
     inhalt.push(h('div', { className: 'reihe' }, taste(el.notiz ? 'Notiz ändern' : '+ Notiz', () => bauteilNotiz(ziel.k)),
-      taste(el.foto ? 'Foto ansehen' : '+ Foto', () => bauteilFoto(ziel.k))));
+      taste(el.foto ? 'Foto ansehen' : '+ Foto', () => bauteilFoto(ziel.k)),
+      taste(el.hoch ? '▯ Hochformat' : '▭ Querformat', () => { merken(); el.hoch = !el.hoch; speichern(); zeigen(); }, { ariaLabel: 'Ausrichtung drehen, jetzt ' + (el.hoch ? 'Hochformat' : 'Querformat') })));
     if (el.notiz) inhalt.push(h('p', { className: 'notiz', textContent: el.notiz }));
   } else {
     if (ziel?.art === 'hoehe') inhalt.push(kopf('Raumhöhe', 'Vom Boden zur Decke messen', wertTaste()));
@@ -1077,7 +1078,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, deckblatt
         const mitNotiz = notizen && teile.some(({ el }) => el.notiz);
         if (tabellen && teile.length) pdf.tabelle(['Nr.', 'Art', 'Von links', 'Von rechts', 'Höhe', ...(mitNotiz ? ['Notiz'] : [])], teile.map(({ el, k }) => {
           const links = mitteX(el, L);
-          return [k + 1, `${BAUTEILE[el.typ].name}, ${el.anzahl}-fach`, stern(links, el.gemessen.x && el.von === 'l'), stern(L - links, el.gemessen.x && el.von === 'r'), stern(el.y, el.gemessen.y), ...(mitNotiz ? [el.notiz ?? ''] : [])];
+          return [k + 1, `${BAUTEILE[el.typ].name}, ${el.anzahl}-fach${el.hoch ? ', hochkant' : ''}`, stern(links, el.gemessen.x && el.von === 'l'), stern(L - links, el.gemessen.x && el.von === 'r'), stern(el.y, el.gemessen.y), ...(mitNotiz ? [el.notiz ?? ''] : [])];
         }), mitNotiz ? [1, 4, 2.4, 2.4, 2, 5] : [1, 4, 2, 2, 2]);
         // Ohne Maßtabellen bleiben die Notizen trotzdem erhalten
         if (!tabellen && mitNotiz) pdf.tabelle(['Nr.', 'Art', 'Notiz'], teile.filter(({ el }) => el.notiz).map(({ el, k }) => [k + 1, BAUTEILE[el.typ].name, el.notiz]), [1, 3, 10]);
