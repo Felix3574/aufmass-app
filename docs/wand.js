@@ -30,15 +30,18 @@ function entzerrt(orte, abstand) {
   return neu.map(n => n - schub);
 }
 
-function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1, massfaktor = 1, bemassung = true }) {
+function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1, massfaktor = 1, bemassung = true, zoom = null }) {
   const g = loese(raum), L = g.laengen[w], H = raum.h ?? 2.5;
   const teile = raum.elemente.map((el, k) => ({ el, k })).filter(t => t.el.wand === w);
   // Bemaßung: unten je eine Zeile ab linker und ab rechter Ecke, links die Höhen ab Boden
   const ecken = bemassung ? ['l', 'r'].filter(von => teile.some(t => t.el.von === von)) : [];
   const zeile = 40 * massfaktor;
   const rand = 44, unten = rand + ecken.length * zeile, links = rand + (ecken.length ? 40 * massfaktor : 0);
-  const u = Math.max(L / (breite - links - rand), H / (hoehe - rand - unten));
-  svg.setAttribute('viewBox', [L / 2 - (breite + links - rand) * u / 2, H / 2 - (hoehe + rand - unten) * u / 2, breite * u, hoehe * u].join(' '));
+  const ganz = Math.max(L / (breite - links - rand), H / (hoehe - rand - unten));
+  // Beim Zoomen bleiben Schrift und Striche gleich groß, nur der Ausschnitt ändert sich
+  const u = ganz / (zoom?.k ?? 1);
+  const mx = L / 2 - (links - rand) * ganz / 2 + (zoom?.x ?? 0), my = H / 2 - (rand - unten) * ganz / 2 + (zoom?.y ?? 0);
+  svg.setAttribute('viewBox', [mx - breite * u / 2, my - hoehe * u / 2, breite * u, hoehe * u].join(' '));
   const rechteck = (x, y, b, h, klasse, dicke) => svg.append(element('rect', { x, y, width: b, height: h, class: klasse, 'stroke-width': dicke * u }));
   const schrift = (x, y, text, klasse = '', px = 13, winkel = 0) => svg.append(element('text', { x, y, class: klasse, 'font-size': px * massfaktor * u, transform: `rotate(${winkel} ${x} ${y})` }, text));
   svg.replaceChildren();

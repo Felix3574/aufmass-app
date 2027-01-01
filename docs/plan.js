@@ -108,15 +108,16 @@ function winkelZeichnen(ziel, punkte, u, massfaktor = 1) {
 
 // Zeichnet den Grundriss in ein Feld von breite × hoehe Bildpunkten.
 // u = Meter je Bildpunkt, damit Schrift und Linien immer gleich groß erscheinen.
-function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false, wandfaktor = 1, massfaktor = 1 }) {
+function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false, wandfaktor = 1, massfaktor = 1, zoom = null }) {
   const g = loese(raum);
   // Nach außen öffnende Türen brauchen auch Platz
   const ecken = [...g.punkte, ...(raum.oeffnungen ?? []).filter(o => o.typ === 'tuer' && o.richtung === 'aussen').map(o => tuerLage(raum, g, o).auf)];
   const xs = ecken.map(p => p[0]), ys = ecken.map(p => p[1]);
   const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
   const rand = klein ? 4 : 48;
-  const u = Math.max(bw / (breite - 2 * rand), bh / (hoehe - 2 * rand));
-  const mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2;
+  // Beim Zoomen bleiben Schrift und Striche gleich groß, nur der Ausschnitt ändert sich
+  const u = Math.max(bw / (breite - 2 * rand), bh / (hoehe - 2 * rand)) / (zoom?.k ?? 1);
+  const mx = (Math.max(...xs) + Math.min(...xs)) / 2 + (zoom?.x ?? 0), my = (Math.max(...ys) + Math.min(...ys)) / 2 + (zoom?.y ?? 0);
   svg.setAttribute('viewBox', [mx - breite * u / 2, my - hoehe * u / 2, breite * u, hoehe * u].join(' '));
   svg.replaceChildren(element('polygon', { points: g.punkte.join(' '), class: 'boden' }));
   const sinn = Math.sign(umlauf(g.punkte)) || 1;

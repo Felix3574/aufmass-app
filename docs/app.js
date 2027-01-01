@@ -401,8 +401,12 @@ function warnung(raumdaten) {
 let letzteWarnung = '';
 function zeichneRaum() {
   if (ansicht.seite === 'zeichnen') return freiblatt();
-  if (ansicht.seite === 'wand') return void wandansicht($('blatt'), raum(), ansicht.w, { ...groesse(), ziel, ...zeichenStil() });
-  const { g, u } = grundriss($('blatt'), raum(), { ...groesse(), ziel, ...zeichenStil() });
+  // Neue Ansicht: wieder alles zeigen
+  const blattName = [ansicht.seite, ansicht.p, ansicht.r, ansicht.w].join();
+  if (zoom.blatt !== blattName) zoom = { k: 1, x: 0, y: 0, blatt: blattName };
+  $('ganz').hidden = zoom.k === 1;
+  if (ansicht.seite === 'wand') return void wandansicht($('blatt'), raum(), ansicht.w, { ...groesse(), ziel, zoom, ...zeichenStil() });
+  const { g, u } = grundriss($('blatt'), raum(), { ...groesse(), ziel, zoom, ...zeichenStil() });
   if (mitWinkeln) winkelZeichnen($('blatt'), g.punkte, u, zeichenStil().massfaktor);
   // Anfasser an den Ecken, zum Verschieben
   for (const [cx, cy] of g.punkte) $('blatt').append(element('circle', { cx, cy, r: 6 * u, class: 'ecke', 'stroke-width': 2 * u }));
@@ -587,6 +591,7 @@ function zeigen() {
   $('zurueck').hidden = $('start').hidden = s === 'projekte';
   $('titel').textContent = { projekte: 'Aufmaß', raeume: projekt()?.name, neu: 'Neuer Raum', zeichnen: umbau || ansicht.umbau ? 'Wand neu zeichnen' : 'Raum zeichnen', raum: raum()?.name, wand: `Wand ${buchstabe(ansicht.w ?? 0)}, ${raum()?.name}` }[s];
   $('liste').hidden = editor;
+  $('ganz').hidden = true;
   $('editor').hidden = !editor;
   $('kennzahlen').hidden = s !== 'raum';
   $('winkel').hidden = s !== 'raum';
@@ -765,6 +770,65 @@ function treffer(q) {
 }
 
 let spur = null, stiftBenutzt = false;
+
+// ---- Zoomen: mit zwei Fingern, am PC mit dem Mausrad ----
+let zoom = { k: 1, x: 0, y: 0 };
+const finger = new Map();
+let kneifen = false;
+const zoombar = () => ['raum', 'wand'].includes(ansicht.seite);
+
+// Der Punkt unter "von" liegt danach unter "nach", vergrößert um den Faktor
+function zoome(von, nach, faktor) {
+  const svg = $('blatt'), r = svg.getBoundingClientRect(), [vx, vy, vb, vh] = svg.getAttribute('viewBox').split(' ').map(Number);
+  const m = svg.getScreenCTM().a, k = Math.max(1, Math.min(8, zoom.k * faktor)), neu = m * k / zoom.k;
+  const mitte = [r.left + r.width / 2, r.top + r.height / 2];
+  const verschiebe = i => (von[i] - mitte[i]) / m - (nach[i] - mitte[i]) / neu;
+  const grenze = (v, g) => Math.max(-g, Math.min(g, v));
+  zoom.x = k === 1 ? 0 : grenze(zoom.x + verschiebe(0), vb * zoom.k / 2);
+  zoom.y = k === 1 ? 0 : grenze(zoom.y + verschiebe(1), vh * zoom.k / 2);
+  zoom.k = k;
+  zeichneRaum();
+}
+const zweiFinger = () => {
+  const [a, b] = [...finger.values()];
+  return { mitte: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], abstand: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 };
+};
+// Steht vor den übrigen Zeigern, damit der zweite Finger nichts verschiebt oder auswählt
+$('blatt').addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch' || !zoombar()) return;
+  if (e.isPrimary) { finger.clear(); kneifen = false; }
+  finger.set(e.pointerId, [e.clientX, e.clientY]);
+  if (finger.size < 2) return;
+  e.stopImmediatePropagation();
+  $('blatt').setPointerCapture(e.pointerId);
+  kneifen = true;
+  // Was der erste Finger schon verschoben hat, zurücknehmen
+  if (spur?.schieben && spur.bewegt && spur.schieben.ecke == null && spur.schieben.seite == null) {
+    daten = JSON.parse(spur.schieben.vorher);
+  }
+  spur = null;
+  zeigen();
+});
+$('blatt').addEventListener('pointermove', e => {
+  if (!finger.has(e.pointerId)) return;
+  if (!kneifen) return void finger.set(e.pointerId, [e.clientX, e.clientY]);
+  e.stopImmediatePropagation();
+  if (finger.size < 2) return;
+  const alt = zweiFinger();
+  finger.set(e.pointerId, [e.clientX, e.clientY]);
+  const neu = zweiFinger();
+  zoome(alt.mitte, neu.mitte, neu.abstand / alt.abstand);
+});
+for (const art of ['pointerup', 'pointercancel']) $('blatt').addEventListener(art, e => {
+  if (finger.delete(e.pointerId) && kneifen) e.stopImmediatePropagation();
+});
+$('blatt').addEventListener('wheel', e => {
+  if (!zoombar()) return;
+  e.preventDefault();
+  zoome([e.clientX, e.clientY], [e.clientX, e.clientY], Math.exp(-e.deltaY / 400));
+}, { passive: false });
+$('ganz').onclick = () => { zoom.k = 1; zoom.x = zoom.y = 0; zeichneRaum(); };
+
 // War etwas anderes ausgewählt, wechselt das Panel erst beim Loslassen: Es kann dabei höher oder
 // niedriger werden, und dann würde die Zeichnung unter dem Finger verrutschen
 function beimZiehen(neu) {
@@ -810,6 +874,11 @@ $('blatt').addEventListener('pointermove', e => {
     let vorschau = $('vorschau');
     if (!vorschau) $('blatt').append(vorschau = element('polyline', { id: 'vorschau', fill: 'none', stroke: '#e0302b', 'stroke-width': 0.08 * blattMass() }));
     vorschau.setAttribute('points', spur.punkte.join(' '));
+  } else if (!spur.schieben && spur.bewegt && zoom.k > 1) {
+    // Vergrößert: mit einem Finger auf freier Fläche den Ausschnitt verschieben
+    const von = spur.zuletzt ?? [spur.x, spur.y];
+    spur.zuletzt = [e.clientX, e.clientY];
+    zoome(von, spur.zuletzt, 1);
   } else if ((spur.schieben?.ecke != null || spur.schieben?.seite != null) && spur.bewegt) {
     const s = spur.schieben, start = spur.punkte[0];
     const { neu, gueltig } = s.ecke != null ? eckeZiehen(s.basis, s.ecke, q) : wandZiehen(s.basis, s.seite, q[0] - start[0], q[1] - start[1]);
