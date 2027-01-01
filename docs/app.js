@@ -1004,7 +1004,7 @@ $('blatt').addEventListener('pointercancel', () => {
 
 // ---- PDF ----
 // auswahl: [{ p: Projekt, raeume: [...] }]
-function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, deckblatt, fotos = {} }) {
+function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, deckblatt, fotos = {} }) {
   const datum = new Date().toLocaleDateString('de-DE');
   const wert = (x, einheit) => x == null ? '–' : `${zahl(x)} ${einheit}`;
   const pdf = neuesPdf();
@@ -1052,7 +1052,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, deckblatt
         r.oeffnungen.some(o => !o.gemessen.b || !o.gemessen.h) && !tabellen ? 'Dabei wurden auch Standardmaße verwendet.' : '',
         warnung(r)].filter(Boolean).join(' '));
       // Je Wand mit Türen, Fenstern, Steckdosen oder Schaltern eine eigene Seite
-      r.masse.forEach((_, w) => {
+      if (waende) r.masse.forEach((_, w) => {
         const teile = elektro ? r.elemente.map((el, k) => ({ el, k })).filter(t => t.el.wand === w) : [];
         const offen = r.oeffnungen.filter(o => o.wand === w);
         if (!teile.length && !offen.length) return;
@@ -1118,7 +1118,7 @@ function pdfAuswahl(projekte) {
     return { p, kopf, raeume };
   });
   // Jedes Mal: alles angehakt außer den Maßtabellen
-  for (const id of ['mitDeckblatt', 'mitElektro', 'mitBemassung', 'mitFotos', 'mitNotizen']) $(id).checked = true;
+  for (const id of ['mitDeckblatt', 'mitElektro', 'mitWaende', 'mitBemassung', 'mitFotos', 'mitNotizen']) $(id).checked = true;
   $('mitTabellen').checked = false;
   $('auswahlraeume').replaceChildren(...gruppen.flatMap(g => [g.kopf.zeile, ...g.raeume.map(r => r.zeile)]));
   $('erstellen').disabled = false;
@@ -1128,7 +1128,7 @@ function pdfAuswahl(projekte) {
   d.addEventListener('close', () => {
     if (d.returnValue !== 'ja') return;
     const auswahl = gruppen.map(g => ({ p: g.p, raeume: g.p.raeume.filter((_, i) => g.raeume[i].box.checked) })).filter(a => a.raeume.length);
-    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked, elektro: $('mitElektro').checked, bemassung: $('mitBemassung').checked, mitFotos: $('mitFotos').checked, deckblatt: $('mitDeckblatt').checked });
+    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked, elektro: $('mitElektro').checked, bemassung: $('mitBemassung').checked, waende: $('mitWaende').checked, mitFotos: $('mitFotos').checked && $('mitWaende').checked, deckblatt: $('mitDeckblatt').checked });
   }, { once: true });
 }
 
