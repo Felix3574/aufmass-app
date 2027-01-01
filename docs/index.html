@@ -62,16 +62,21 @@
 </dialog>
 <dialog id="einstellungen" aria-labelledby="etitel">
   <form method="dialog">
-    <h2 id="etitel">Einstellungen</h2>
-    <fieldset data-art="darstellung"><legend>Darstellung</legend></fieldset>
-    <fieldset data-art="farbe"><legend>Farbe</legend></fieldset>
-    <fieldset data-art="schrift"><legend>Schriftgröße</legend></fieldset>
-    <fieldset data-art="raster"><legend>Hintergrund der Zeichnung</legend></fieldset>
-    <fieldset data-art="waende"><legend>Wandstärke</legend></fieldset>
-    <fieldset data-art="masse"><legend>Maßzahlen</legend></fieldset>
-    <fieldset data-art="ecken"><legend>Ecken der Knöpfe</legend></fieldset>
-    <p class="stand">Stand der App: 01.01.2027, Nr. 17</p>
-    <menu><button>Schließen</button></menu>
+    <header><h2 id="etitel">Einstellungen</h2><button class="haupt">Fertig</button></header>
+    <div id="evorschau" role="img" aria-label="Vorschau der Zeichnung"><svg></svg></div>
+    <section><h3>Aussehen</h3>
+      <fieldset data-art="darstellung" class="reihig"><legend>Darstellung</legend><div></div></fieldset>
+      <fieldset data-art="farbe" class="farben"><legend>Farbe</legend><div></div></fieldset>
+      <fieldset data-art="schrift" class="reihig"><legend>Schriftgröße</legend><div></div></fieldset>
+      <fieldset data-art="ecken" class="reihig"><legend>Ecken der Knöpfe</legend><div></div></fieldset>
+    </section>
+    <section><h3>Zeichnung</h3>
+      <fieldset data-art="raster" class="kacheln"><legend>Hintergrund</legend><div></div></fieldset>
+      <fieldset data-art="waende" class="reihig"><legend>Wandstärke</legend><div></div></fieldset>
+      <fieldset data-art="masse" class="reihig"><legend>Maßzahlen</legend><div></div></fieldset>
+    </section>
+    <button type="button" id="estandard" class="link">Auf Standard zurücksetzen</button>
+    <p class="stand">Stand der App: 01.01.2027, Nr. 18</p>
   </form>
 </dialog>
 <dialog id="foto">

@@ -7,7 +7,7 @@ const WAHL = {
   darstellung: { geraet: 'Wie das Gerät', hell: 'Hell', dunkel: 'Dunkel' },
   farbe: { blaugrau: 'Blaugrau', blau: 'Blau', gruen: 'Grün', violett: 'Violett', braun: 'Braun', petrol: 'Petrol', beere: 'Beere', anthrazit: 'Anthrazit' },
   schrift: { normal: 'Normal', gross: 'Groß', sehrgross: 'Sehr groß' },
-  raster: { punkte: 'Punkte', karo: 'Karo', ohne: 'Ohne' },
+  raster: { punkte: 'Punkte', karo: 'Karo', millimeter: 'Millimeter', linien: 'Linien', ohne: 'Ohne' },
   waende: { normal: 'Normal', fein: 'Fein', kraeftig: 'Kräftig' },
   masse: { normal: 'Normal', gross: 'Groß' },
   ecken: { rund: 'Rund', eckig: 'Eckig' },
@@ -38,27 +38,47 @@ function anwenden() {
 anwenden();
 geraetDunkel.addEventListener('change', anwenden);
 
+// Beispielraum, damit man sieht, was Hintergrund, Wandstärke und Maßzahlen bewirken
+const BEISPIEL = { punkte: [[0, 0], [4, 0], [4, 1.5], [2.5, 1.5], [2.5, 2.5], [0, 2.5]], masse: [4, 1.5, 1.5, 1, 2.5, 2.5], h: 2.5, oeffnungen: [], elemente: [], wandnotizen: [], marken: [] };
+function zeigeVorschau() {
+  const svg = document.querySelector('#evorschau svg');
+  const breite = svg.clientWidth, hoehe = svg.clientHeight;
+  if (breite && hoehe) grundriss(svg, BEISPIEL, { breite, hoehe, ...zeichenStil() });
+}
+
+function speichereEinstellung() {
+  anwenden();
+  try { localStorage.setItem(EINSTELLUNGEN, JSON.stringify(einstellung)); } catch { /* gilt dann nur bis zum Schließen */ }
+  zeigeVorschau();
+}
+
 function zeigeEinstellungen() {
   const dialog = document.getElementById('einstellungen');
   dialog.showModal();
-  dialog.querySelector(':checked').focus();
+  dialog.scrollTop = 0;
+  dialog.querySelector(':checked').focus({ preventScroll: true });
+  zeigeVorschau();
 }
 
 addEventListener('DOMContentLoaded', () => {
   for (const feld of document.querySelectorAll('#einstellungen fieldset')) {
-    const art = feld.dataset.art;
+    const art = feld.dataset.art, wahl = feld.querySelector('div');
     for (const [wert, name] of Object.entries(WAHL[art])) {
       const knopf = Object.assign(document.createElement('input'), { type: 'radio', name: art, value: wert, checked: einstellung[art] === wert });
-      knopf.onchange = () => {
-        einstellung[art] = wert;
-        anwenden();
-        try { localStorage.setItem(EINSTELLUNGEN, JSON.stringify(einstellung)); } catch { /* gilt dann nur bis zum Schließen */ }
-      };
+      knopf.onchange = () => { einstellung[art] = wert; speichereEinstellung(); };
       const label = document.createElement('label');
       label.append(knopf);
       if (art === 'farbe') label.append(Object.assign(document.createElement('i'), { style: `background: ${FARBTON[wert]}` }));
-      label.append(name);
-      feld.append(label);
+      if (art === 'raster') label.append(Object.assign(document.createElement('i'), { className: 'muster m-' + wert }));
+      label.append(Object.assign(document.createElement('span'), { textContent: name }));
+      wahl.append(label);
     }
   }
+  document.getElementById('estandard').onclick = () => {
+    for (const [art, werte] of Object.entries(WAHL)) {
+      einstellung[art] = Object.keys(werte)[0];
+      document.querySelector(`#einstellungen input[name=${art}][value=${einstellung[art]}]`).checked = true;
+    }
+    speichereEinstellung();
+  };
 });

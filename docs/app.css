@@ -125,14 +125,36 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 #verbindung menu { justify-content: center; margin-top: 8px; }
 #sicherung button[type=button] { width: 100%; margin-bottom: 8px; min-height: 50px; }
 #sicherung > form > p { color: var(--leise); }
-#einstellungen .stand { color: var(--leise); font-size: .8rem; margin: 14px 0 0; }
 #flaeche { touch-action: none; }
-#einstellungen fieldset { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 12px 0 0; padding: 0; min-width: 0; }
+#einstellungen { width: min(26rem, 96vw); max-height: 94dvh; padding: 0; background: var(--grund); }
+#einstellungen form { padding: 0 12px 14px; }
+#einstellungen header { position: sticky; top: 0; z-index: 2; color: var(--tinte); display: flex; align-items: center; justify-content: space-between; margin: 0 -12px; padding: 10px 16px; background: var(--grund); }
+#einstellungen h2 { margin: 0; }
+#einstellungen header button { min-height: 40px; padding: 0 16px; }
+#evorschau { height: 190px; border: 1px solid var(--kante); border-radius: 14px; overflow: hidden; }
+#evorschau svg { display: block; width: 100%; height: 100%; }
+#einstellungen section { margin-top: 12px; padding: 12px; background: var(--weiss); border-radius: 14px; }
+#einstellungen h3 { margin: 0; font-size: 1rem; }
+#einstellungen fieldset { border: 0; margin: 12px 0 0; padding: 0; min-width: 0; }
 #einstellungen legend { color: var(--leise); font-size: .85rem; padding: 0; margin-bottom: 6px; }
-#einstellungen label { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; border: 2px solid var(--kante); border-radius: 10px; cursor: pointer; }
-#einstellungen label:has(:checked) { border-color: var(--akzent); font-weight: 600; }
-#einstellungen input { width: 20px; height: 20px; min-height: 0; flex: none; margin: 0; accent-color: var(--akzent); }
-#einstellungen i { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1px solid var(--leise); }
+#einstellungen label { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-width: 0; min-height: 44px; cursor: pointer; }
+#einstellungen input { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; }
+#einstellungen label:has(:focus-visible) { outline: 2px solid var(--fenster); outline-offset: 1px; }
+#einstellungen label:has(:checked) { font-weight: 600; }
+/* Nebeneinander als ein Schalter */
+.reihig div { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; background: var(--grund); border-radius: 12px; }
+.reihig label { flex: 1 1 auto; padding: 2px 8px; border-radius: 9px; font-size: .9rem; }
+.reihig label:has(:checked) { background: var(--weiss); box-shadow: 0 1px 4px rgb(0 0 0 / .22); }
+[data-thema=dunkel] .reihig label:has(:checked) { background: var(--kante); }
+.farben div, .kacheln div { display: grid; gap: 6px; }
+.farben div { grid-template-columns: repeat(4, 1fr); }
+.kacheln div { grid-template-columns: repeat(3, 1fr); }
+.farben label, .kacheln label { flex-direction: column; gap: 4px; padding: 6px 2px; border: 2px solid transparent; border-radius: 12px; font-size: .78rem; }
+.farben label:has(:checked), .kacheln label:has(:checked) { border-color: var(--akzent); }
+.farben i { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35); }
+.kacheln i { width: 100%; height: 44px; border: 1px solid var(--kante); border-radius: 8px; }
+#einstellungen .link { display: block; width: 100%; margin-top: 10px; }
+#einstellungen .stand { color: var(--leise); font-size: .8rem; text-align: center; margin: 4px 0 0; }
 .link + .link { margin-top: 4px; }
 [data-thema=dunkel] .handy > rect:first-child { stroke: var(--leise); stroke-width: 2; }
 .bild { width: 100%; height: auto; background: var(--grund); border-radius: 12px; }
@@ -188,9 +210,22 @@ rect.fenster { fill: var(--glas); stroke: var(--fenster); }
 .hilf { stroke: var(--laser); stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; stroke-width: 1.5px; }
 .reihe.breit button { min-height: 48px; }
 /* Hintergrund der Zeichnung; ohne Einstellung Punkte */
-[data-raster=karo] #flaeche { background: var(--weiss) linear-gradient(var(--kante) 1px, transparent 1px) 0 0 / 20px 20px; background-image: linear-gradient(var(--kante) 1px, transparent 1px), linear-gradient(90deg, var(--kante) 1px, transparent 1px); }
-[data-raster=ohne] #flaeche { background: var(--weiss); }
-[data-ecken=eckig] :is(button, dialog, dialog input, dialog textarea, #panel, #toast, .notiz, .bild, #einstellungen label) { border-radius: 2px; }
+/* Hintergründe der Zeichnung: für die Zeichenfläche, die Vorschau und die Auswahlkacheln */
+[data-raster=punkte] #evorschau, .m-punkte { background: var(--weiss) radial-gradient(circle, var(--raster) 1px, transparent 1.2px) 0 0 / 20px 20px; }
+.m-punkte { background-size: 10px 10px; }
+[data-raster=karo] :is(#flaeche, #evorschau), .m-karo { background-color: var(--weiss); background-image: linear-gradient(var(--kante) 1px, transparent 1px), linear-gradient(90deg, var(--kante) 1px, transparent 1px); background-size: 20px 20px; }
+.m-karo { background-size: 11px 11px; }
+[data-raster=millimeter] :is(#flaeche, #evorschau), .m-millimeter { background-color: var(--weiss);
+  background-image: linear-gradient(var(--mm3) 1px, transparent 1px), linear-gradient(90deg, var(--mm3) 1px, transparent 1px),
+    linear-gradient(var(--mm2) 1px, transparent 1px), linear-gradient(90deg, var(--mm2) 1px, transparent 1px),
+    linear-gradient(var(--mm1) 1px, transparent 1px), linear-gradient(90deg, var(--mm1) 1px, transparent 1px);
+  background-size: 50px 50px, 50px 50px, 25px 25px, 25px 25px, 5px 5px, 5px 5px; }
+:root { --mm1: rgb(222 128 52 / .12); --mm2: rgb(222 128 52 / .22); --mm3: rgb(222 128 52 / .38); }
+:root[data-thema=dunkel] { --mm1: rgb(240 160 90 / .1); --mm2: rgb(240 160 90 / .2); --mm3: rgb(240 160 90 / .34); }
+[data-raster=linien] :is(#flaeche, #evorschau), .m-linien { background-color: var(--weiss); background-image: linear-gradient(var(--kante) 1px, transparent 1px); background-size: 20px 20px; }
+.m-linien { background-size: 100% 9px; }
+[data-raster=ohne] :is(#flaeche, #evorschau), .m-ohne { background: var(--weiss); }
+[data-ecken=eckig] :is(button, dialog, dialog input, dialog textarea, #panel, #toast, .notiz, .bild, #einstellungen label, #einstellungen section, #evorschau, .reihig div, .kacheln i) { border-radius: 2px; }
 /* Größere Schrift. Bei Normal bleibt alles wie ohne Einstellung */
 :root[data-schrift=gross] { font-size: 112.5%; }
 :root[data-schrift=sehrgross] { font-size: 125%; }
