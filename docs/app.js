@@ -162,12 +162,7 @@ function zeigeProjekte() {
   const liste = daten.projekte.map((p, i) => {
     const bild = p.raeume[0] ? miniatur(null, p.raeume[0]) : miniatur(VORLAGEN[0][1]);
     const boden = summe(p.raeume, 'boden');
-    const zeile = eintrag(bild, p.name, anzahlRaeume(p.raeume.length) + (boden ? `, ${zahl(boden)} m²` : ''), () => gehe('raeume', { p: i }));
-    const an = deckblattAn(p);
-    const schalter = h('button', { className: 'deckschalter', role: 'switch', ariaChecked: String(an), ariaLabel: `Deckblatt für ${p.name}`,
-      onclick: () => { merken(); p.deckblattAn = !an; speichern(); zeigen(); } },
-      h('small', { textContent: 'Deckblatt' }), h('b', { textContent: an ? 'Ja' : 'Nein' }));
-    return h('div', { className: 'projektzeile' }, zeile, schalter);
+    return eintrag(bild, p.name, anzahlRaeume(p.raeume.length) + (boden ? `, ${zahl(boden)} m²` : ''), () => gehe('raeume', { p: i }));
   });
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Projekt. Lege eins an, zum Beispiel für eine Wohnung oder Baustelle.' }));
   $('liste').replaceChildren(h('h1', { textContent: 'Projekte' }), h('button', { id: 'sync', onclick: () => jetztAbgleichen() }), h('div', {}, ...liste), h('button', { className: 'link', textContent: 'Sicherung speichern oder einlesen', onclick: () => zeigeSicherung() }), h('button', { className: 'link', textContent: 'Einstellungen', onclick: () => zeigeEinstellungen() }));
@@ -1001,8 +996,8 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, deckblatt
   const wert = (x, einheit) => x == null ? '–' : `${zahl(x)} ${einheit}`;
   const pdf = neuesPdf();
   for (const { p, raeume } of auswahl) {
-    // Hat kein Projekt den Schalter auf Ja, gilt der Haken im Dialog für alle
-    if (deckblatt && (deckblattAn(p) || !auswahl.some(a => deckblattAn(a.p)))) pdf.deckblatt(p.deckblatt ?? standardDeckblatt(p), fotos, raeume.map(r => r.name));
+    // Ist nur bei manchen Projekten eins gestaltet, bekommen nur diese eins
+    if (deckblatt && (p.deckblatt || !auswahl.some(a => a.p.deckblatt))) pdf.deckblatt(p.deckblatt ?? standardDeckblatt(p), fotos, raeume.map(r => r.name));
     if (raeume.length > 1) {
       pdf.seite(p.name, `Übersicht, ${datum}`);
       pdf.tabelle(['Raum', 'Bodenfläche', 'Wandfläche', 'Raumhöhe'], [
@@ -1109,8 +1104,9 @@ function pdfAuswahl(projekte) {
     raeume.forEach(r => { r.box.onchange = pruefen; });
     return { p, kopf, raeume };
   });
-  // Vorausgewählt, wenn bei einem der Projekte der Deckblatt-Schalter auf Ja steht
-  $('mitDeckblatt').checked = gruppen.some(g => deckblattAn(g.p));
+  // Jedes Mal: alles angehakt außer den Maßtabellen
+  for (const id of ['mitDeckblatt', 'mitElektro', 'mitBemassung', 'mitFotos', 'mitNotizen']) $(id).checked = true;
+  $('mitTabellen').checked = false;
   $('auswahlraeume').replaceChildren(...gruppen.flatMap(g => [g.kopf.zeile, ...g.raeume.map(r => r.zeile)]));
   $('erstellen').disabled = false;
   const d = $('auswahl');
