@@ -1005,25 +1005,32 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung }) {
         r.oeffnungen.length && tabellen ? '* Standard- oder geschätzter Wert, nicht gemessen.' : '',
         r.oeffnungen.some(o => !o.gemessen.b || !o.gemessen.h) && !tabellen ? 'Dabei wurden auch Standardmaße verwendet.' : '',
         warnung(r)].filter(Boolean).join(' '));
-      // Je Wand mit Steckdosen oder Schaltern eine eigene Seite
-      if (!elektro) continue;
+      // Je Wand mit Türen, Fenstern, Steckdosen oder Schaltern eine eigene Seite
       r.masse.forEach((_, w) => {
-        const teile = r.elemente.map((el, k) => ({ el, k })).filter(t => t.el.wand === w);
-        if (!teile.length) return;
+        const teile = elektro ? r.elemente.map((el, k) => ({ el, k })).filter(t => t.el.wand === w) : [];
+        const offen = r.oeffnungen.filter(o => o.wand === w);
+        if (!teile.length && !offen.length) return;
         const bild = element('svg', {});
         // Blatthöhe nach der Form der Wand, damit die Zeichnung die Seitenbreite ausnutzt
-        const hoehe = Math.round(Math.max(340, Math.min(520, 430 * (r.h ?? 2.5) / k_laenge(r, w) + 170)));
-        wandansicht(bild, r, w, { breite: 560, hoehe, bemassung, mindest: 0 });
-        pdf.seite(`${r.name}, Wand ${buchstabe(w)}`, `${p.name}, Steckdosen und Schalter, ${datum}`);
+        const L = k_laenge(r, w);
+        const hoehe = Math.round(Math.max(340, Math.min(520, 430 * (r.h ?? 2.5) / L + 170)));
+        wandansicht(bild, elektro ? r : { ...r, elemente: [] }, w, { breite: 560, hoehe, bemassung, mindest: 0 });
+        pdf.seite(`${r.name}, Wand ${buchstabe(w)}`, `${p.name}, Wandansicht, ${datum}`);
         pdf.plan(bild, 560 / hoehe, 180);
         const stern = (x, gemessen) => zahl(x) + ' m' + (gemessen ? '' : ' *');
+        if (offen.length) pdf.tabelle(['Öffnung', 'Von links', 'Breite', 'Von rechts', 'Höhe', 'Brüstung'], offen.map(o => {
+          const { ab, breite: b } = lage(r, loese(r), o);
+          return [NAMEN[o.typ], stern(ab, o.gemessen.a), stern(b, o.gemessen.b), stern(L - (ab + b), false), stern(o.h, o.gemessen.h), o.typ === 'fenster' ? stern(o.br, o.gemessen.br) : '–'];
+        }), [3, 2, 2, 2, 2, 2]);
         // Spalte nur, wenn an dieser Wand etwas notiert ist
         const mitNotiz = notizen && teile.some(({ el }) => el.notiz);
-        pdf.tabelle(['Nr.', 'Art', 'Von links', 'Von rechts', 'Höhe', ...(mitNotiz ? ['Notiz'] : [])], teile.map(({ el, k }) => {
-          const L = k_laenge(r, w), links = mitteX(el, L);
+        if (teile.length) pdf.tabelle(['Nr.', 'Art', 'Von links', 'Von rechts', 'Höhe', ...(mitNotiz ? ['Notiz'] : [])], teile.map(({ el, k }) => {
+          const links = mitteX(el, L);
           return [k + 1, `${BAUTEILE[el.typ].name}, ${el.anzahl}-fach`, stern(links, el.gemessen.x && el.von === 'l'), stern(L - links, el.gemessen.x && el.von === 'r'), stern(el.y, el.gemessen.y), ...(mitNotiz ? [el.notiz ?? ''] : [])];
         }), mitNotiz ? [1, 4, 2.4, 2.4, 2, 5] : [1, 4, 2, 2, 2]);
-        pdf.text('Maße bis zur Mitte, von innen gesehen, Höhe ab Boden. * berechnet oder geschätzt, nicht gemessen.');
+        pdf.text([offen.length ? 'Türen und Fenster: Maße von der Ecke bis zur Kante.' : '',
+          teile.length ? 'Steckdosen und Schalter: Maße bis zur Mitte.' : '',
+          'Von innen gesehen, Höhe ab Boden. * berechnet oder geschätzt, nicht gemessen.'].filter(Boolean).join(' '));
       });
     }
   }

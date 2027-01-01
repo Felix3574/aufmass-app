@@ -36,14 +36,13 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
   // Bemaßung: unten je eine Zeile ab linker und ab rechter Ecke, links die Höhen ab Boden
   const ecken = bemassung ? ['l', 'r'].filter(von => teile.some(t => t.el.von === von)) : [];
   const zeile = 40 * massfaktor;
-  // Über der Wand: Maßkette für Türen und Fenster
+  // Türen und Fenster dieser Wand, von links nach rechts
   const oeffnungen = raum.oeffnungen.filter(o => o.wand === w).map(o => ({ o, ...lage(raum, g, o) })).sort((a, b) => a.ab - b.ab);
-  const kette = bemassung && oeffnungen.length > 0;
-  const rand = 44, unten = rand + ecken.length * zeile, links = rand + (ecken.length ? 40 * massfaktor : 0), oben = rand + (kette ? 12 * massfaktor : 0);
-  const ganz = Math.max(L / (breite - links - rand), H / (hoehe - oben - unten));
+  const rand = 44, unten = rand + ecken.length * zeile, links = rand + (ecken.length ? 40 * massfaktor : 0);
+  const ganz = Math.max(L / (breite - links - rand), H / (hoehe - rand - unten));
   // Beim Zoomen bleiben Schrift und Striche gleich groß, nur der Ausschnitt ändert sich
   const u = ganz / (zoom?.k ?? 1);
-  const mx = L / 2 - (links - rand) * ganz / 2 + (zoom?.x ?? 0), my = H / 2 - (oben - unten) * ganz / 2 + (zoom?.y ?? 0);
+  const mx = L / 2 - (links - rand) * ganz / 2 + (zoom?.x ?? 0), my = H / 2 - (rand - unten) * ganz / 2 + (zoom?.y ?? 0);
   svg.setAttribute('viewBox', [mx - breite * u / 2, my - hoehe * u / 2, breite * u, hoehe * u].join(' '));
   const rechteck = (x, y, b, h, klasse, dicke) => svg.append(element('rect', { x, y, width: b, height: h, class: klasse, 'stroke-width': dicke * u }));
   const schrift = (x, y, text, klasse = '', px = 13, winkel = 0) => svg.append(element('text', { x, y, class: klasse, 'font-size': px * massfaktor * u, transform: `rotate(${winkel} ${x} ${y})` }, text));
@@ -58,8 +57,11 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
     const h = Math.min(o.h, H - o.br);
     rechteck(ab, H - o.br - h, b, h, o.typ, 2);
     const cx = ab + b / 2, cy = H - o.br - h / 2;
-    schrift(cx, cy - (bemassung ? 8 * massfaktor * u : 0), o.typ === 'tuer' ? 'Tür' : 'Fenster', 'grau', 12);
-    if (bemassung) schrift(cx, cy + 8 * massfaktor * u, `H ${zahl(o.h)}`, o.gemessen.h ? '' : 'grau', 12);
+    schrift(cx, cy - (bemassung ? 16 * massfaktor * u : 0), o.typ === 'tuer' ? 'Tür' : 'Fenster', 'grau', 12);
+    if (bemassung) {
+      schrift(cx, cy, `B ${zahl(b)}`, o.gemessen.b ? '' : 'grau', 12);
+      schrift(cx, cy + 16 * massfaktor * u, `H ${zahl(o.h)}`, o.gemessen.h ? '' : 'grau', 12);
+    }
     // Brüstung: vom Boden bis zur Unterkante
     if (bemassung && o.br > 0) {
       svg.append(strecke([cx, H], [cx, H - o.br], 'mass', u));
@@ -70,7 +72,7 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
     if (o.typ === 'tuer') svg.append(element('circle', { cx: o.anschlag === 'r' ? ab + 0.1 : ab + b - 0.1, cy: H - Math.min(1.05, h / 2), r: 3.5 * u, class: 'loch' }));
   }
 
-  if (kette) oeffnungsKette();
+  if (bemassung) abstaende();
   if (ecken.length) massketten();
   const s = zeichenGroesse(teile.map(t => t.el), L, u, mindest);
 
@@ -100,20 +102,23 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
   });
   return { g, u, L, H };
 
-  // Abstand, Breite, Abstand … von der linken bis zur rechten Ecke
-  function oeffnungsKette() {
-    const y = -10 * u, stuecke = [];
-    let bisher = 0;
+  // Lage an der Wand: Maßlinie von der Ecke (oder der Nachbaröffnung) bis zur Kante
+  function abstaende() {
+    let bisher = 0, davor = null;
+    const linie = (von, bis, o, gemessen) => {
+      if (bis - von <= 0.005) return;
+      // Bei Türen höher als die Mitte, damit Schalter frei bleiben
+      const h = Math.min(o.h, H - o.br), y = H - o.br - h * (o.typ === 'tuer' ? 0.72 : 0.5);
+      svg.append(strecke([von, y], [bis, y], 'mass', u));
+      for (const x of [von, bis]) svg.append(strecke([x, y - 5 * u], [x, y + 5 * u], 'mass', u));
+      schrift((von + bis) / 2, y - 10 * massfaktor * u, zahl(bis - von), gemessen ? '' : 'grau', 12);
+    };
     for (const { o, ab, breite: b } of oeffnungen) {
-      if (ab - bisher > 0.005) stuecke.push({ von: bisher, bis: ab, gemessen: bisher === 0 && o.gemessen.a });
-      stuecke.push({ von: ab, bis: ab + b, gemessen: o.gemessen.b });
+      linie(bisher, ab, o, !davor && o.gemessen.a);
       bisher = Math.max(bisher, ab + b);
+      davor = o;
     }
-    if (L - bisher > 0.005) stuecke.push({ von: bisher, bis: L, gemessen: false });
-    svg.append(strecke([0, y], [L, y], 'mass', u));
-    for (const x of new Set(stuecke.flatMap(s => [s.von, s.bis]))) svg.append(strecke([x, y - 4 * u], [x, y + 4 * u], 'mass', u));
-    const orte = entzerrt(stuecke.map(s => (s.von + s.bis) / 2), 32 * massfaktor * u);
-    stuecke.forEach((s, i) => schrift(orte[i], y - 10 * massfaktor * u, zahl(s.bis - s.von), s.gemessen ? '' : 'grau', 12));
+    if (davor) linie(bisher, L, davor, false);
   }
 
   // Jedes Maß steht einmal am Strich; gleiche Werte werden zusammengefasst
