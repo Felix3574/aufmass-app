@@ -1013,9 +1013,15 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung }) {
         const bild = element('svg', {});
         // Blatthöhe nach der Form der Wand, damit die Zeichnung die Seitenbreite ausnutzt
         const L = k_laenge(r, w);
-        const hoehe = Math.round(Math.max(340, Math.min(520, 430 * (r.h ?? 2.5) / L + 170)));
+        const hoehe = Math.round(Math.max(340, Math.min(450, 430 * (r.h ?? 2.5) / L + 170)));
         wandansicht(bild, elektro ? r : { ...r, elemente: [] }, w, { breite: 560, hoehe, bemassung, mindest: 0 });
         pdf.seite(`${r.name}, Wand ${buchstabe(w)}`, `${p.name}, Wandansicht, ${datum}`);
+        // Kennwerte der Wand und ein kleiner Grundriss, auf dem sie markiert ist
+        const brutto = k.fest && r.h ? L * r.h : null;
+        const netto = brutto == null ? null : Math.max(0, brutto - offen.reduce((s, o) => s + o.b * o.h, 0));
+        const klein = element('svg', {});
+        grundriss(klein, r, { breite: 120, hoehe: 120, klein: true, ziel: { art: 'wand', i: w } });
+        pdf.kennwerte([['Wandlänge', wert(k.fest ? L : null, 'm')], ['Wandhöhe', wert(r.h, 'm')], ['Bruttowandfläche', wert(brutto, 'm²')], ['Nettowandfläche', wert(netto, 'm²')]], klein, 32);
         pdf.plan(bild, 560 / hoehe, 180);
         const stern = (x, gemessen) => zahl(x) + ' m' + (gemessen ? '' : ' *');
         if (offen.length) pdf.tabelle(['Öffnung', 'Von links', 'Breite', 'Von rechts', 'Höhe', 'Brüstung'], offen.map(o => {

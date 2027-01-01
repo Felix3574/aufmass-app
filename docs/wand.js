@@ -38,41 +38,31 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
   const zeile = 40 * massfaktor;
   // Türen und Fenster dieser Wand, von links nach rechts
   const oeffnungen = raum.oeffnungen.filter(o => o.wand === w).map(o => ({ o, ...lage(raum, g, o) })).sort((a, b) => a.ab - b.ab);
+  // Rechts je eine Höhenkette für jede Kombination aus Brüstung und Höhe
+  const spalten = bemassung ? [...new Map(oeffnungen.map(t => [`${t.o.br} ${t.o.h}`, t.o])).values()] : [];
   const rand = 44, unten = rand + ecken.length * zeile, links = rand + (ecken.length ? 40 * massfaktor : 0);
-  const ganz = Math.max(L / (breite - links - rand), H / (hoehe - rand - unten));
+  const rechts = Math.max(rand, (24 + spalten.length * 30) * massfaktor);
+  const ganz = Math.max(L / (breite - links - rechts), H / (hoehe - rand - unten));
   // Beim Zoomen bleiben Schrift und Striche gleich groß, nur der Ausschnitt ändert sich
   const u = ganz / (zoom?.k ?? 1);
-  const mx = L / 2 - (links - rand) * ganz / 2 + (zoom?.x ?? 0), my = H / 2 - (rand - unten) * ganz / 2 + (zoom?.y ?? 0);
+  const mx = L / 2 - (links - rechts) * ganz / 2 + (zoom?.x ?? 0), my = H / 2 - (rand - unten) * ganz / 2 + (zoom?.y ?? 0);
   svg.setAttribute('viewBox', [mx - breite * u / 2, my - hoehe * u / 2, breite * u, hoehe * u].join(' '));
   const rechteck = (x, y, b, h, klasse, dicke) => svg.append(element('rect', { x, y, width: b, height: h, class: klasse, 'stroke-width': dicke * u }));
   const schrift = (x, y, text, klasse = '', px = 13, winkel = 0) => svg.append(element('text', { x, y, class: klasse, 'font-size': px * massfaktor * u, transform: `rotate(${winkel} ${x} ${y})` }, text));
   svg.replaceChildren();
   rechteck(0, 0, L, H, 'wandflaeche', 2);
   svg.append(strecke([-10 * u, H], [L + 10 * u, H], 'wand', 5 * wandfaktor * u));
-  schrift(L / 2, H + (20 + ecken.length * zeile) * u, g.fest ? `${zahl(L)} m` : 'Wandlänge noch offen', g.fest ? '' : 'grau');
-  schrift(-(18 + links - rand) * u, H / 2, raum.h ? `${zahl(H)} m` : 'Höhe offen', raum.h ? '' : 'grau', 13, -90);
+  gesamtmasse();
 
   // Türen und Fenster dieser Wand
   for (const { o, ab, breite: b } of oeffnungen) {
     const h = Math.min(o.h, H - o.br);
     rechteck(ab, H - o.br - h, b, h, o.typ, 2);
-    const cx = ab + b / 2, cy = H - o.br - h / 2;
-    schrift(cx, cy - (bemassung ? 16 * massfaktor * u : 0), o.typ === 'tuer' ? 'Tür' : 'Fenster', 'grau', 12);
-    if (bemassung) {
-      schrift(cx, cy, `B ${zahl(b)}`, o.gemessen.b ? '' : 'grau', 12);
-      schrift(cx, cy + 16 * massfaktor * u, `H ${zahl(o.h)}`, o.gemessen.h ? '' : 'grau', 12);
-    }
-    // Brüstung: vom Boden bis zur Unterkante
-    if (bemassung && o.br > 0) {
-      svg.append(strecke([cx, H], [cx, H - o.br], 'mass', u));
-      for (const y of [H, H - o.br]) svg.append(strecke([cx - 4 * u, y], [cx + 4 * u, y], 'mass', u));
-      schrift(cx + 22 * massfaktor * u, H - o.br / 2, zahl(o.br), o.gemessen.br ? '' : 'grau', 12);
-    }
     // Türgriff sitzt gegenüber dem Band
     if (o.typ === 'tuer') svg.append(element('circle', { cx: o.anschlag === 'r' ? ab + 0.1 : ab + b - 0.1, cy: H - Math.min(1.05, h / 2), r: 3.5 * u, class: 'loch' }));
   }
 
-  if (bemassung) abstaende();
+  if (bemassung && oeffnungen.length) oeffnungsketten();
   if (ecken.length) massketten();
   const s = zeichenGroesse(teile.map(t => t.el), L, u, mindest);
 
@@ -102,23 +92,45 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
   });
   return { g, u, L, H };
 
-  // Lage an der Wand: Maßlinie von der Ecke (oder der Nachbaröffnung) bis zur Kante
-  function abstaende() {
-    let bisher = 0, davor = null;
-    const linie = (von, bis, o, gemessen) => {
-      if (bis - von <= 0.005) return;
-      // Bei Türen höher als die Mitte, damit Schalter frei bleiben
-      const h = Math.min(o.h, H - o.br), y = H - o.br - h * (o.typ === 'tuer' ? 0.72 : 0.5);
-      svg.append(strecke([von, y], [bis, y], 'mass', u));
-      for (const x of [von, bis]) svg.append(strecke([x, y - 5 * u], [x, y + 5 * u], 'mass', u));
-      schrift((von + bis) / 2, y - 10 * massfaktor * u, zahl(bis - von), gemessen ? '' : 'grau', 12);
-    };
+  // Wandlänge unter der Wand, Wandhöhe links davon, jeweils ganz außen
+  function gesamtmasse() {
+    const y = H + (14 + ecken.length * zeile) * u, x = -(ecken.length ? 16 + 42 * massfaktor : 16) * u;
+    svg.append(strecke([0, y], [L, y], 'mass', u), strecke([x, 0], [x, H], 'mass', u));
+    for (const e of [0, L]) svg.append(strecke([e, y - 5 * u], [e, y + 5 * u], 'mass', u));
+    for (const e of [0, H]) svg.append(strecke([x - 5 * u, e], [x + 5 * u, e], 'mass', u));
+    schrift(L / 2, y + 13 * massfaktor * u, g.fest ? zahl(L) : 'Wandlänge noch offen', g.fest ? '' : 'grau');
+    schrift(x - 11 * massfaktor * u, H / 2, raum.h ? zahl(H) : 'Höhe offen', raum.h ? '' : 'grau', 13, -90);
+  }
+
+  // Eine Maßkette aus Stücken { von, bis, gemessen }, waagrecht über oder senkrecht neben der Wand
+  function kette(stuecke, lage_, senkrecht) {
+    const P = (m, quer) => senkrecht ? [quer, m] : [m, quer];
+    for (const t of stuecke) svg.append(strecke(P(t.von, lage_), P(t.bis, lage_), 'mass', u));
+    for (const m of new Set(stuecke.flatMap(t => [t.von, t.bis]))) svg.append(strecke(P(m, lage_ - 5 * u), P(m, lage_ + 5 * u), 'mass', u));
+    const orte = entzerrt(stuecke.map(t => (t.von + t.bis) / 2), 30 * massfaktor * u);
+    stuecke.forEach((t, i) => {
+      const [x, y] = P(orte[i], lage_ + (senkrecht ? 11 : -11) * massfaktor * u);
+      schrift(x, y, zahl(t.bis - t.von), t.gemessen ? '' : 'grau', 12, senkrecht ? -90 : 0);
+    });
+  }
+
+  // Oben: Abstand, Breite, Abstand. Rechts: Sturz, Höhe, Brüstung
+  function oeffnungsketten() {
+    const stueck = (von, bis, gemessen) => ({ von, bis, gemessen: !!gemessen });
+    const sinnvoll = liste => liste.filter(t => t.bis - t.von > 0.005);
+    const oben = [];
+    let bisher = 0;
     for (const { o, ab, breite: b } of oeffnungen) {
-      linie(bisher, ab, o, !davor && o.gemessen.a);
+      oben.push(stueck(bisher, ab, bisher === 0 && o.gemessen.a), stueck(ab, ab + b, o.gemessen.b));
       bisher = Math.max(bisher, ab + b);
-      davor = o;
     }
-    if (davor) linie(bisher, L, davor, false);
+    oben.push(stueck(bisher, L, false));
+    kette(sinnvoll(oben), -14 * u, false);
+    spalten.forEach((o, i) => {
+      const unterkante = H - o.br, oberkante = unterkante - Math.min(o.h, unterkante);
+      kette(sinnvoll([stueck(0, oberkante, false), stueck(oberkante, unterkante, o.gemessen.h), stueck(unterkante, H, o.gemessen.br)]),
+        L + (14 + i * 30) * massfaktor * u, true);
+    });
   }
 
   // Jedes Maß steht einmal am Strich; gleiche Werte werden zusammengefasst

@@ -21,7 +21,7 @@ function planInsPdf(doc, svg, x, y, breite) {
       doc.setFillColor(...FARBEN.boden);
       doc.lines(p.slice(1).map((q, i) => [q[0] - p[i][0], q[1] - p[i][1]]), p[0][0], p[0][1], [1, 1], 'F', true);
     } else if (e.tagName === 'line') {
-      const farbe = klasse.startsWith('wand') ? FARBEN.tinte : klasse === 'luecke' ? [255, 255, 255] : klasse.startsWith('fenster') ? FARBEN.fenster : FARBEN.mass;
+      const farbe = klasse === 'wand wahl' ? FARBEN.fenster : klasse.startsWith('wand') ? FARBEN.tinte : klasse === 'luecke' ? [255, 255, 255] : klasse.startsWith('fenster') ? FARBEN.fenster : FARBEN.mass;
       doc.setLineCap(klasse.startsWith('wand') ? 'projecting' : 'butt');
       if (klasse === 'mass hilfe') doc.setLineDashPattern([0.6, 0.8], 0);
       linie([[zahlVon(e, 'x1'), zahlVon(e, 'y1')], [zahlVon(e, 'x2'), zahlVon(e, 'y2')]], farbe, zahlVon(e, 'stroke-width'));
@@ -78,6 +78,16 @@ function neuesPdf() {
       platz(b / seitenverhaeltnis);
       planInsPdf(doc, svg, rand + (breite - b) / 2, y, b);
       y += b / seitenverhaeltnis + 4;
+    },
+    // Links Bezeichnung und Wert, rechts eine kleine Zeichnung (quadratisch)
+    kennwerte(zeilen, svg, groesse) {
+      platz(groesse);
+      zeilen.forEach(([name, w], i) => {
+        schrift(10).text(name + ':', rand, y + 5 + i * 7);
+        schrift(10, 'bold').text(w, rand + 42, y + 5 + i * 7);
+      });
+      planInsPdf(doc, svg, rand + breite - groesse, y, groesse);
+      y += groesse + 3;
     },
     tabelle(kopf, zeilen, anteile) {
       const summe = anteile.reduce((a, b) => a + b);
