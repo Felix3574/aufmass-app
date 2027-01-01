@@ -114,7 +114,8 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false, wandf
   const ecken = [...g.punkte, ...(raum.oeffnungen ?? []).filter(o => o.typ === 'tuer' && o.richtung === 'aussen').map(o => tuerLage(raum, g, o).auf)];
   const xs = ecken.map(p => p[0]), ys = ecken.map(p => p[1]);
   const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
-  const rand = klein ? 4 : 48;
+  // Mit Türen oder Fenstern braucht es außen Platz für zwei Maßketten
+  const rand = klein ? 4 : (raum.oeffnungen?.length ? 76 : 48) * massfaktor;
   // Beim Zoomen bleiben Schrift und Striche gleich groß, nur der Ausschnitt ändert sich
   const u = Math.max(bw / (breite - 2 * rand), bh / (hoehe - 2 * rand)) / (zoom?.k ?? 1);
   const mx = (Math.max(...xs) + Math.min(...xs)) / 2 + (zoom?.x ?? 0), my = (Math.max(...ys) + Math.min(...ys)) / 2 + (zoom?.y ?? 0);
@@ -143,12 +144,38 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false, wandf
     };
     const vorne = innenecke(i) ? 14 : 0, hinten = innenecke((i + 1) % n) ? 14 : 0;
     const laengs = (p, d) => [p[0] + (b[0] - a[0]) / l * d * u, p[1] + (b[1] - a[1]) / l * d * u];
+    const masslinie = (von, bis, abstand) => {
+      svg.append(strecke(versetzt(von, abstand), versetzt(bis, abstand), 'mass', u));
+      for (const p of [von, bis]) svg.append(strecke(versetzt(p, abstand - 5), versetzt(p, abstand + 5), 'mass', u));
+    };
+    // Innen die Kette Abstand, Breite, Abstand; außen das Gesamtmaß der Wand
+    const offen = (raum.oeffnungen ?? []).map((o, j) => ({ o, j })).filter(t => t.o.wand === i)
+      .map(t => ({ ...t, ...lage(raum, g, t.o) })).sort((x, y) => x.ab - y.ab);
+    const gesamt = offen.length ? 16 + 28 * massfaktor : 16;
+    if (offen.length) {
+      const L = g.laengen[i], stuecke = [];
+      let bisher = 0;
+      for (const { o, ab, breite: br } of offen) {
+        if (ab - bisher > 0.005) stuecke.push({ von: bisher, bis: ab, gemessen: bisher === 0 && o.gemessen?.a });
+        stuecke.push({ von: ab, bis: ab + br, gemessen: o.gemessen?.b });
+        bisher = Math.max(bisher, ab + br);
+      }
+      if (L - bisher > 0.005) stuecke.push({ von: bisher, bis: L, gemessen: false });
+      const punkt = m => [a[0] + (b[0] - a[0]) / l * m, a[1] + (b[1] - a[1]) / l * m];
+      for (const t of stuecke) masslinie(punkt(t.von), punkt(t.bis), 16);
+      // Kurze Stücke: Zahlen auseinanderschieben, in Leserichtung der Schrift
+      const richtung = Math.cos(Math.atan2(b[1] - a[1], b[0] - a[0]) - winkel * Math.PI / 180) < 0 ? -1 : 1;
+      const mitten = stuecke.map(t => richtung * (t.von + t.bis) / 2);
+      const folge = mitten.map((_, k) => k).sort((x, y) => mitten[x] - mitten[y]);
+      const orte = entzerrt(folge.map(k => mitten[k]), 44 * massfaktor * u);
+      folge.forEach((k, nr) => beschrifte(versetzt(punkt(richtung * orte[nr]), 16 + 11 * massfaktor), zahl(stuecke[k].bis - stuecke[k].von) + ' m', stuecke[k].gemessen ? '' : 'grau', 12));
+    }
     const von = laengs(a, vorne), bis = laengs(b, -hinten);
-    svg.append(strecke(versetzt(von, 14), versetzt(bis, 14), 'mass', u));
-    for (const p of [von, bis]) svg.append(strecke(versetzt(p, 9), versetzt(p, 19), 'mass', u));
+    masslinie(von, bis, gesamt);
     const gemessen = raum.masse[i] != null;
     const text = gemessen ? zahl(raum.masse[i]) + ' m' : g.fest ? `(${zahl(g.laengen[i])})` : '?';
-    beschrifte(versetzt(laengs(mitte, vorne - hinten), 27), text, (gemessen ? '' : 'grau') + (gewaehlt ? ' wahl' : ''), 14);
+    // An sehr kurzen Wänden würden sich die Zahlen überdecken; dort erst nach Antippen oder Zoomen
+    if (l / u >= 44 || gewaehlt) beschrifte(versetzt(laengs(mitte, vorne - hinten), gesamt + 13 * massfaktor), text, (gemessen ? '' : 'grau') + (gewaehlt ? ' wahl' : ''), 14);
     beschrifte(versetzt(mitte, -13), buchstabe(i) + (raum.wandnotizen?.[i] ? ' ✎' : ''), gewaehlt ? 'wahl' : 'grau', 11);
   });
 
@@ -165,15 +192,6 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false, wandf
       const t = tuerLage(raum, g, o);
       svg.append(element('path', { d: `M${t.dreh} L${t.auf} A${t.breite} ${t.breite} 0 0 ${t.bogen} ${t.ende}`, class: 'tuer' + gewaehlt, 'stroke-width': (gewaehlt ? 3 : 1.5) * u }));
     }
-  });
-  // Steckdosen (Punkt) und Schalter (Quadrat) an ihrer Wand
-  if (!klein) (raum.elemente ?? []).forEach(el => {
-    const a = g.punkte[el.wand], b = g.punkte[(el.wand + 1) % g.punkte.length], L = g.laengen[el.wand];
-    const t = (el.von === 'r' ? L - el.x : el.x) / L;
-    const x = a[0] + (b[0] - a[0]) * t + (a[1] - b[1]) / L * sinn * 6 * u;
-    const y = a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / L * sinn * 6 * u;
-    if (el.typ === 'steckdose') svg.append(element('circle', { cx: x, cy: y, r: 3.5 * u, class: 'loch' }));
-    else svg.append(element('rect', { x: x - 3.5 * u, y: y - 3.5 * u, width: 7 * u, height: 7 * u, class: 'dose', 'stroke-width': 1.5 * u }));
   });
   // Nummerierte Markierungen, Lage relativ zum Umriss
   if (!klein) (raum.marken ?? []).forEach((m, k) => {

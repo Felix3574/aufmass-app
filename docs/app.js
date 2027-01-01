@@ -976,7 +976,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung }) {
       const k = kennzahlen(r), svg = element('svg', {});
       grundriss(svg, { ...r, ...(notizen ? {} : { marken: [], wandnotizen: [] }), ...(elektro ? {} : { elemente: [] }) }, { breite: 560, hoehe: 400 });
       pdf.seite(r.name, `${p.name}, ${datum}`);
-      pdf.plan(svg, 560 / 400, 140);
+      pdf.plan(svg, 560 / 400, 170);
       pdf.tabelle(['Bodenfläche', 'Wandfläche', 'Umfang', 'Raumhöhe', 'Raumvolumen'],
         [[wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(k.fest ? k.umfang : null, 'm'), wert(r.h, 'm'), wert(k.volumen, 'm³')]], [1, 1, 1, 1, 1]);
       if (tabellen) {
