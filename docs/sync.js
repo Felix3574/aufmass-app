@@ -5,7 +5,7 @@
 const CLIENT_ID = '230953226124-4l7uojnqqef6qhar60tjg20ob6b5cdln.apps.googleusercontent.com';
 const BEREICH = 'https://www.googleapis.com/auth/drive.appdata';   // nur der eigene App-Ordner
 const DATEI = 'aufmass.json';
-const S_AN = 'aufmass-drive', S_TOKEN = 'aufmass-token', S_BASIS = 'aufmass-basis', S_ZEIT = 'aufmass-abgeglichen';
+const S_AN = 'aufmass-drive', S_TOKEN = 'aufmass-token', S_BASIS = 'aufmass-basis', S_ZEIT = 'aufmass-abgeglichen', S_GESENDET = 'aufmass-gesendet';
 
 let laeuft = false, nochmal = false, offen = false, syncUhr, syncFehler = '';
 
@@ -42,17 +42,21 @@ async function drive(token, adresse, optionen = {}) {
 }
 
 /* Vergleich mit dem Stand beim letzten Abgleich (basis):
-   nur eine Seite geändert → diese gilt; beide geändert → Drive gilt, der eigene Stand bleibt als Kopie. */
+   nur eine Seite geändert → diese gilt; beide geändert → zusammenführen (zusammen.js).
+   Nur wenn dieselbe Stelle verschieden geändert wurde: Drive gilt, der eigene Stand bleibt als Kopie. */
 function zusammenfuehren(hier, dort, basis) {
-  const text = p => p ? JSON.stringify(p) : null;
+  const text = p => p ? fest(p) : null;
   const ids = [...new Set([...hier, ...dort].map(p => p.id))];
   return ids.flatMap(id => {
-    const h_ = hier.find(p => p.id === id), d = dort.find(p => p.id === id), alt = basis[id] ?? null;
+    const h_ = hier.find(p => p.id === id), d = dort.find(p => p.id === id);
+    const stand = basis[id] ? JSON.parse(basis[id]) : null, alt = text(stand);
     if (text(h_) === text(d)) return [h_];
     if (text(h_) === alt) return d ? [d] : [];        // hier unverändert
     if (text(d) === alt) return h_ ? [h_] : [];       // in Drive unverändert
     if (!h_) return [d];                              // gelöscht gegen geändert: behalten
     if (!d) return [h_];
+    const beides = stand && projektZusammen(h_, d, stand);
+    if (beides) return [beides];
     const geraet = /Android|iPhone/.test(navigator.userAgent) ? 'Handy' : 'PC';
     return [d, { ...h_, id: neueId(), name: `${h_.name} (Stand vom ${geraet})` }];
   });
@@ -111,13 +115,17 @@ async function abgleichen(token, leise = false) {
     // Nicht mitten in eine Eingabe hineinplatzen
     if (spur || $('dialog').open || ansicht.seite === 'zeichnen') { nochmal = true; return; }
 
-    const basis = JSON.parse(localStorage.getItem(S_BASIS) || '{}');
+    let basis = JSON.parse(localStorage.getItem(S_BASIS) || '{}');
+    // Kam beim letzten Mal keine Antwort, obwohl Drive die Daten schon hatte, gilt das Gesendete als letzter Stand
+    const gesendet = localStorage.getItem(S_GESENDET);
+    if (gesendet && fest(JSON.parse(gesendet)) === fest(dort)) basis = Object.fromEntries(dort.map(p => [p.id, JSON.stringify(p)]));
     const ergebnis = zusammenfuehren(daten.projekte, dort, basis);
     uebernehmen(ergebnis);
 
     const inhalt = JSON.stringify({ app: 'aufmass', version: 1, projekte: ergebnis });
     const neueBasis = Object.fromEntries(ergebnis.map(p => [p.id, JSON.stringify(p)]));
     if (JSON.stringify(dort) !== JSON.stringify(ergebnis)) {
+      localStorage.setItem(S_GESENDET, JSON.stringify(ergebnis));
       if (files.length) {
         await drive(token, `upload/drive/v3/files/${files[0].id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: inhalt });
       } else {
@@ -125,6 +133,7 @@ async function abgleichen(token, leise = false) {
       }
     }
     localStorage.setItem(S_BASIS, JSON.stringify(neueBasis));
+    localStorage.removeItem(S_GESENDET);
     localStorage.setItem(S_ZEIT, new Date().toISOString());
     await fotosAbgleichen(token, ergebnis);
     offen = JSON.stringify(daten.projekte) !== JSON.stringify(ergebnis);
