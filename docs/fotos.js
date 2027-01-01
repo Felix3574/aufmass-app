@@ -20,7 +20,7 @@ const fotoLaden = id => fotoSpeicher('readonly', s => s.get(id));
 const fotoAblegen = (id, bild) => fotoSpeicher('readwrite', s => s.put(bild, id));
 
 // Kennungen aller Fotos, auf die die Projekte verweisen
-const fotoIds = projekte => [...new Set(projekte.flatMap(p => p.raeume.flatMap(r => (r.elemente ?? []).map(el => el.foto).filter(Boolean))))];
+const fotoIds = projekte => [...new Set(projekte.flatMap(p => [p.deckblatt?.logo, p.deckblatt?.foto, ...p.raeume.flatMap(r => (r.elemente ?? []).map(el => el.foto))]).filter(Boolean))];
 
 // { Kennung: Bild } für alle vorhandenen Fotos
 async function fotosSammeln(ids) {
@@ -42,7 +42,10 @@ async function verkleinern(datei) {
   const leinwand = document.createElement('canvas');
   leinwand.width = Math.round(bild.width * f);
   leinwand.height = Math.round(bild.height * f);
-  leinwand.getContext('2d').drawImage(bild, 0, 0, leinwand.width, leinwand.height);
+  const stift = leinwand.getContext('2d');
+  stift.fillStyle = '#fff';   // durchsichtige Logos sonst schwarz
+  stift.fillRect(0, 0, leinwand.width, leinwand.height);
+  stift.drawImage(bild, 0, 0, leinwand.width, leinwand.height);
   bild.close();
   return leinwand.toDataURL('image/jpeg', 0.75);
 }

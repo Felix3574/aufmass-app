@@ -74,6 +74,45 @@ function neuesPdf() {
       doc.setDrawColor(...FARBEN.haupt).setLineWidth(0.6).line(rand, y + 14, rand + breite, y + 14);
       y += 19;
     },
+    deckblatt(d, fotos, raumnamen) {
+      if (!leer) doc.addPage();
+      leer = false; y = rand;
+      // Bild einpassen, ohne es zu verzerren; gibt die genutzte Höhe zurück
+      const bild = (daten_, x, oben, maxB, maxH, mittig) => {
+        const m = doc.getImageProperties(daten_), f = Math.min(maxB / m.width, maxH / m.height);
+        doc.addImage(daten_, 'JPEG', mittig ? x + (maxB - m.width * f) / 2 : x, oben, m.width * f, m.height * f);
+        return m.height * f;
+      };
+      if (fotos[d.logo]) y += bild(fotos[d.logo], rand, y, 60, 28) + 10;
+      else y += 10;
+      schrift(11, 'bold', FARBEN.leise).text('AUFMASS', rand, y + 4);
+      y += 12;
+      const absatz = (text, pt, art, farbe, hoch) => {
+        schrift(pt, art, farbe);
+        for (const z of doc.splitTextToSize(text, breite)) { platz(hoch); doc.text(z, rand, y + hoch * 0.7); y += hoch; }
+      };
+      if (d.titel) absatz(d.titel, 26, 'bold', FARBEN.haupt, 11);
+      if (d.untertitel) absatz(d.untertitel, 14, 'normal', FARBEN.leise, 7);
+      y += 3;
+      doc.setDrawColor(...FARBEN.haupt).setLineWidth(0.8).line(rand, y, rand + breite, y);
+      y += 8;
+      if (fotos[d.foto]) y += bild(fotos[d.foto], rand, y, breite, 110, true) + 8;
+      const zeile = (name, text) => {
+        platz(7);
+        schrift(11, 'normal', FARBEN.leise).text(name + ':', rand, y + 5);
+        schrift(11, 'bold').text(doc.splitTextToSize(text, breite - 34), rand + 34, y + 5);
+        y += 7 * doc.splitTextToSize(text, breite - 34).length;
+      };
+      if (d.datum) zeile('Datum', d.datum.split('-').reverse().join('.'));
+      if (d.bearbeiter) zeile('Bearbeitet', d.bearbeiter);
+      const block = (name, text) => {
+        y += 5; platz(12);
+        schrift(11, 'normal', FARBEN.leise).text(name + ':', rand, y + 4); y += 6;
+        absatz(text, 11, 'normal', FARBEN.tinte, 5.5);
+      };
+      if (d.bemerkung) block('Bemerkung', d.bemerkung);
+      if (d.raumliste && raumnamen.length) block('Räume', raumnamen.join(', '));
+    },
     plan(svg, seitenverhaeltnis, b = 160) {
       platz(b / seitenverhaeltnis);
       planInsPdf(doc, svg, rand + (breite - b) / 2, y, b);

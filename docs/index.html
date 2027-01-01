@@ -70,7 +70,7 @@
     <fieldset data-art="waende"><legend>Wandstärke</legend></fieldset>
     <fieldset data-art="masse"><legend>Maßzahlen</legend></fieldset>
     <fieldset data-art="ecken"><legend>Ecken der Knöpfe</legend></fieldset>
-    <p class="stand">Stand der App: 01.01.2027, Nr. 8</p>
+    <p class="stand">Stand der App: 01.01.2027, Nr. 9</p>
     <menu><button>Schließen</button></menu>
   </form>
 </dialog>
@@ -85,12 +85,39 @@
     <menu><button>Schließen</button></menu>
   </form>
 </dialog>
+<dialog id="deckblatt" aria-labelledby="dktitel">
+  <form method="dialog">
+    <h2 id="dktitel">Deckblatt</h2>
+    <fieldset><legend>Logo</legend>
+      <img id="dlogobild" alt="Logo" hidden>
+      <label class="knopf">Bild wählen<input type="file" id="dlogowahl" accept="image/*" hidden></label>
+      <button type="button" id="dlogoweg" class="gefahr">Bild entfernen</button>
+    </fieldset>
+    <label>Titel<input id="dtitel" autocomplete="off"></label>
+    <label>Untertitel<input id="duntertitel" autocomplete="off"></label>
+    <fieldset><legend>Titelfoto</legend>
+      <img id="dfotobild" alt="Titelfoto" hidden>
+      <label class="knopf">Bild wählen<input type="file" id="dfotowahl" accept="image/*" hidden></label>
+      <button type="button" id="dfotoweg" class="gefahr">Bild entfernen</button>
+    </fieldset>
+    <label>Datum<input id="ddatum" type="date"></label>
+    <label>Bearbeitet von<input id="dbearbeiter" autocomplete="off"></label>
+    <label>Bemerkung<textarea id="dbemerkung" rows="4"></textarea></label>
+    <label class="ankreuz"><input type="checkbox" id="draumliste"> Raumliste zeigen</label>
+    <p id="dfehler" role="status"></p>
+    <menu>
+      <button value="nein" formnovalidate>Abbrechen</button>
+      <button value="ja" class="haupt">Speichern</button>
+    </menu>
+  </form>
+</dialog>
 <dialog id="auswahl">
   <form method="dialog">
     <h2>PDF erstellen</h2>
     <div id="auswahlraeume"></div>
     <fieldset>
       <legend>Inhalt</legend>
+      <label><input type="checkbox" id="mitDeckblatt"> Deckblatt</label>
       <label><input type="checkbox" id="mitTabellen" checked> Maßtabellen</label>
       <label><input type="checkbox" id="mitElektro" checked> Steckdosen und Schalter</label>
       <label><input type="checkbox" id="mitBemassung" checked> Maße in den Wandzeichnungen</label>
@@ -151,6 +178,7 @@
 <script src="wand.js"></script>
 <script src="pdf.js"></script>
 <script src="fotos.js"></script>
+<script src="deckblatt.js"></script>
 <script src="app.js"></script>
 <script src="sicherung.js"></script>
 <script src="sync.js"></script>

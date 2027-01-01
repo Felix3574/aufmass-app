@@ -179,7 +179,7 @@ function zeigeRaeume() {
     return eintrag(miniatur(null, r), r.name, details, () => gehe('raum', { r: i }));
   });
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Raum in diesem Projekt.' }));
-  $('liste').replaceChildren(h('div', {}, ...liste), h('button', { className: 'link', textContent: 'Projekt löschen', onclick: projektLoeschen }));
+  $('liste').replaceChildren(h('button', { id: 'deckblattknopf', textContent: projekt().deckblatt ? 'Deckblatt bearbeiten' : 'Deckblatt gestalten', onclick: () => zeigeDeckblatt() }), h('div', {}, ...liste), h('button', { className: 'link', textContent: 'Projekt löschen', onclick: projektLoeschen }));
   $('aktion').replaceChildren(
     h('button', { textContent: 'Als PDF speichern', onclick: () => pdfAuswahl([projekt()]), disabled: !projekt().raeume.length }),
     h('button', { className: 'haupt', textContent: 'Raum hinzufügen', onclick: () => gehe('neu') }));
@@ -991,11 +991,12 @@ $('blatt').addEventListener('pointercancel', () => {
 
 // ---- PDF ----
 // auswahl: [{ p: Projekt, raeume: [...] }]
-function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, fotos = {} }) {
+function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, deckblatt, fotos = {} }) {
   const datum = new Date().toLocaleDateString('de-DE');
   const wert = (x, einheit) => x == null ? '–' : `${zahl(x)} ${einheit}`;
   const pdf = neuesPdf();
   for (const { p, raeume } of auswahl) {
+    if (deckblatt) pdf.deckblatt(p.deckblatt ?? standardDeckblatt(p), fotos, raeume.map(r => r.name));
     if (raeume.length > 1) {
       pdf.seite(p.name, `Übersicht, ${datum}`);
       pdf.tabelle(['Raum', 'Bodenfläche', 'Wandfläche', 'Raumhöhe'], [
@@ -1102,6 +1103,8 @@ function pdfAuswahl(projekte) {
     raeume.forEach(r => { r.box.onchange = pruefen; });
     return { p, kopf, raeume };
   });
+  // Vorausgewählt, wenn für eines der Projekte ein Deckblatt gestaltet ist
+  $('mitDeckblatt').checked = gruppen.some(g => g.p.deckblatt);
   $('auswahlraeume').replaceChildren(...gruppen.flatMap(g => [g.kopf.zeile, ...g.raeume.map(r => r.zeile)]));
   $('erstellen').disabled = false;
   const d = $('auswahl');
@@ -1110,7 +1113,7 @@ function pdfAuswahl(projekte) {
   d.addEventListener('close', () => {
     if (d.returnValue !== 'ja') return;
     const auswahl = gruppen.map(g => ({ p: g.p, raeume: g.p.raeume.filter((_, i) => g.raeume[i].box.checked) })).filter(a => a.raeume.length);
-    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked, elektro: $('mitElektro').checked, bemassung: $('mitBemassung').checked, mitFotos: $('mitFotos').checked });
+    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked, elektro: $('mitElektro').checked, bemassung: $('mitBemassung').checked, mitFotos: $('mitFotos').checked, deckblatt: $('mitDeckblatt').checked });
   }, { once: true });
 }
 
@@ -1121,7 +1124,10 @@ async function pdfLaden(auswahl, { mitFotos, ...inhalt }) {
   const sauber = titel.replace(/[äöüÄÖÜß]/g, c => ({ ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' })[c])
     .replace(/[^A-Za-z0-9 _-]/g, '-');
   const name = `Aufmass ${sauber} ${new Date().toISOString().slice(0, 10)}.pdf`;
-  const ids = mitFotos ? fotoIds(auswahl.map(a => ({ raeume: a.raeume }))) : [];
+  const ids = [...new Set([
+    ...(mitFotos ? fotoIds(auswahl.map(a => ({ raeume: a.raeume }))) : []),
+    ...(inhalt.deckblatt ? fotoIds(auswahl.map(a => ({ deckblatt: a.p.deckblatt ?? standardDeckblatt(a.p), raeume: [] }))) : []),
+  ])];
   const fotos = await fotosSammeln(ids).catch(() => ({}));
   pdfAufbauen(auswahl, { ...inhalt, fotos }).save(name);
   const fehlen = ids.length - Object.keys(fotos).length;
