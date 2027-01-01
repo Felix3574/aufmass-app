@@ -6,6 +6,8 @@ const S_DECKBLATT = 'aufmass-deckblatt';
 function deckblattVorschlag() {
   try { return JSON.parse(localStorage.getItem(S_DECKBLATT)) ?? {}; } catch { return {}; }
 }
+// Schalter in der Projektliste; ohne eigene Wahl gilt: Ja, sobald ein Deckblatt gestaltet ist
+const deckblattAn = p => p.deckblattAn ?? !!p.deckblatt;
 const heute = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 function standardDeckblatt(p) {
