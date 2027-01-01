@@ -148,6 +148,7 @@ pre { max-height: 30dvh; overflow: auto; font-size: .7rem; white-space: pre-wrap
 .fenster { stroke: var(--fenster); fill: none; }
 .wahl.tuer, .wahl.fenster { stroke: var(--laser); }
 .mass { stroke: #78879a; }
+.mass.hilfe { stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; stroke-width: 1px; opacity: .7; }
 svg text { fill: var(--tinte); text-anchor: middle; dominant-baseline: central; font-weight: 600; }
 svg text.grau { fill: var(--grau); font-weight: 400; }
 svg text.wahl { fill: var(--laser); }

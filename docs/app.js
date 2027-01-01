@@ -882,7 +882,7 @@ $('blatt').addEventListener('pointercancel', () => {
 
 // ---- PDF ----
 // auswahl: [{ p: Projekt, raeume: [...] }]
-function pdfAufbauen(auswahl, { tabellen, notizen, elektro }) {
+function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung }) {
   const datum = new Date().toLocaleDateString('de-DE');
   const wert = (x, einheit) => x == null ? '–' : `${zahl(x)} ${einheit}`;
   const pdf = neuesPdf();
@@ -933,7 +933,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro }) {
         const teile = r.elemente.map((el, k) => ({ el, k })).filter(t => t.el.wand === w);
         if (!teile.length) return;
         const bild = element('svg', {});
-        wandansicht(bild, r, w, { breite: 560, hoehe: 340 });
+        wandansicht(bild, r, w, { breite: 560, hoehe: 340, bemassung });
         pdf.seite(`${r.name}, Wand ${buchstabe(w)}`, `${p.name}, Steckdosen und Schalter, ${datum}`);
         pdf.plan(bild, 560 / 340, 180);
         const stern = (x, gemessen) => zahl(x) + ' m' + (gemessen ? '' : ' *');
@@ -980,7 +980,7 @@ function pdfAuswahl(projekte) {
   d.addEventListener('close', () => {
     if (d.returnValue !== 'ja') return;
     const auswahl = gruppen.map(g => ({ p: g.p, raeume: g.p.raeume.filter((_, i) => g.raeume[i].box.checked) })).filter(a => a.raeume.length);
-    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked, elektro: $('mitElektro').checked });
+    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked, elektro: $('mitElektro').checked, bemassung: $('mitBemassung').checked });
   }, { once: true });
 }
 

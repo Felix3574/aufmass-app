@@ -23,7 +23,9 @@ function planInsPdf(doc, svg, x, y, breite) {
     } else if (e.tagName === 'line') {
       const farbe = klasse.startsWith('wand') ? FARBEN.tinte : klasse === 'luecke' ? [255, 255, 255] : klasse.startsWith('fenster') ? FARBEN.fenster : FARBEN.mass;
       doc.setLineCap(klasse.startsWith('wand') ? 'projecting' : 'butt');
+      if (klasse === 'mass hilfe') doc.setLineDashPattern([0.6, 0.8], 0);
       linie([[zahlVon(e, 'x1'), zahlVon(e, 'y1')], [zahlVon(e, 'x2'), zahlVon(e, 'y2')]], farbe, zahlVon(e, 'stroke-width'));
+      doc.setLineDashPattern([], 0);
     } else if (e.tagName === 'path') {
       // Tür: Blatt und Viertelkreis um den Anschlag
       const [vonX, vonY, aufX, aufY, r, , , , sweep, bisX, bisY] = e.getAttribute('d').match(/-?[\d.]+(e-?\d+)?/g).map(Number);

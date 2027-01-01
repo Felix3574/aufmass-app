@@ -10,18 +10,30 @@ const RAHMEN = 0.08;   // Breite eines Einsatzes in Metern
 // Mitte eines Bauteils, in Metern von der linken Ecke
 const mitteX = (el, L) => el.von === 'r' ? L - el.x : el.x;
 
-function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1, massfaktor = 1 }) {
+// Beschriftungen, die zu dicht stehen, auseinanderschieben (orte aufsteigend sortiert)
+function entzerrt(orte, abstand) {
+  const neu = [];
+  for (const o of orte) neu.push(neu.length ? Math.max(o, neu[neu.length - 1] + abstand) : o);
+  const schub = neu.reduce((s, n, i) => s + n - orte[i], 0) / (neu.length || 1);
+  return neu.map(n => n - schub);
+}
+
+function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1, massfaktor = 1, bemassung = true }) {
   const g = loese(raum), L = g.laengen[w], H = raum.h ?? 2.5;
-  const rand = 44;
-  const u = Math.max(L / (breite - 2 * rand), H / (hoehe - 2 * rand));
-  svg.setAttribute('viewBox', [L / 2 - breite * u / 2, H / 2 - hoehe * u / 2, breite * u, hoehe * u].join(' '));
+  const teile = raum.elemente.map((el, k) => ({ el, k })).filter(t => t.el.wand === w);
+  // Bemaßung: unten je eine Zeile ab linker und ab rechter Ecke, links die Höhen ab Boden
+  const ecken = bemassung ? ['l', 'r'].filter(von => teile.some(t => t.el.von === von)) : [];
+  const zeile = 40 * massfaktor;
+  const rand = 44, unten = rand + ecken.length * zeile, links = rand + (ecken.length ? 40 * massfaktor : 0);
+  const u = Math.max(L / (breite - links - rand), H / (hoehe - rand - unten));
+  svg.setAttribute('viewBox', [L / 2 - (breite + links - rand) * u / 2, H / 2 - (hoehe + rand - unten) * u / 2, breite * u, hoehe * u].join(' '));
   const rechteck = (x, y, b, h, klasse, dicke) => svg.append(element('rect', { x, y, width: b, height: h, class: klasse, 'stroke-width': dicke * u }));
   const schrift = (x, y, text, klasse = '', px = 13, winkel = 0) => svg.append(element('text', { x, y, class: klasse, 'font-size': px * massfaktor * u, transform: `rotate(${winkel} ${x} ${y})` }, text));
   svg.replaceChildren();
   rechteck(0, 0, L, H, 'wandflaeche', 2);
   svg.append(strecke([-10 * u, H], [L + 10 * u, H], 'wand', 5 * wandfaktor * u));
-  schrift(L / 2, H + 20 * u, g.fest ? `${zahl(L)} m` : 'Wandlänge noch offen', g.fest ? '' : 'grau');
-  schrift(-18 * u, H / 2, raum.h ? `${zahl(H)} m` : 'Höhe offen', raum.h ? '' : 'grau', 13, -90);
+  schrift(L / 2, H + (20 + ecken.length * zeile) * u, g.fest ? `${zahl(L)} m` : 'Wandlänge noch offen', g.fest ? '' : 'grau');
+  schrift(-(18 + links - rand) * u, H / 2, raum.h ? `${zahl(H)} m` : 'Höhe offen', raum.h ? '' : 'grau', 13, -90);
 
   // Türen und Fenster dieser Wand
   for (const o of raum.oeffnungen.filter(o => o.wand === w)) {
@@ -33,16 +45,19 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
     if (o.typ === 'tuer') svg.append(element('circle', { cx: o.anschlag === 'r' ? ab + 0.1 : ab + b - 0.1, cy: H - Math.min(1.05, h / 2), r: 3.5 * u, class: 'loch' }));
   }
 
-  raum.elemente.forEach((el, k) => {
-    if (el.wand !== w) return;
+  if (ecken.length) massketten();
+
+  teile.forEach(({ el, k }) => {
     const x = mitteX(el, L), y = H - el.y, halb = RAHMEN / 2;
     const gewaehlt = ziel?.art === 'elem' && ziel.k === k ? ' wahl' : '';
     if (gewaehlt) {
       // Maßketten zur Bezugsecke und zum Boden
       const rand = el.von === 'r' ? L : 0;
       svg.append(strecke([rand, y], [x, y], 'hilf', 1.5 * u), strecke([x, y], [x, H], 'hilf', 1.5 * u));
-      schrift((rand + x) / 2, y - 10 * u, zahl(el.x), el.gemessen.x ? 'wahl' : 'grau');
-      schrift(x + 12 * u, (y + H) / 2, zahl(el.y), el.gemessen.y ? 'wahl' : 'grau', 13, -90);
+      if (!bemassung) {
+        schrift((rand + x) / 2, y - 10 * u, zahl(el.x), el.gemessen.x ? 'wahl' : 'grau');
+        schrift(x + 12 * u, (y + H) / 2, zahl(el.y), el.gemessen.y ? 'wahl' : 'grau', 13, -90);
+      }
     }
     // Mindestens 16 Bildpunkte groß, damit man das Zeichen erkennt
     const s = Math.max(RAHMEN, 16 * u), links = x - el.anzahl * s / 2;
@@ -55,7 +70,45 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
         rechteck(cx - s * 0.22, y - s * 0.3, s * 0.44, s * 0.6, 'wippe', 1.2);
       }
     }
-    schrift(x, y - Math.max(halb, s / 2) - 9 * u - (gewaehlt ? 14 * u : 0), k + 1, gewaehlt ? 'wahl' : 'grau', 11);
+    schrift(x, y - Math.max(halb, s / 2) - 9 * u - (gewaehlt && !bemassung ? 14 * u : 0), k + 1, gewaehlt ? 'wahl' : 'grau', 11);
   });
   return { g, u, L, H };
+
+  // Jedes Maß steht einmal am Strich; gleiche Werte werden zusammengefasst
+  function massketten() {
+    const linie = (a, b, klasse = 'mass') => svg.append(strecke(a, b, klasse, u));
+    const werte = (liste, feld) => {
+      const m = new Map();
+      for (const { el, k } of liste) {
+        const wert = +el[feld].toFixed(2), alt = m.get(wert) ?? { wert, gemessen: false, wahl: false };
+        alt.gemessen ||= el.gemessen[feld];
+        alt.wahl ||= ziel?.art === 'elem' && ziel.k === k;
+        m.set(wert, alt);
+      }
+      return [...m.values()];
+    };
+    const klasse = m => m.wahl ? 'wahl' : m.gemessen ? '' : 'grau';
+
+    for (const { el } of teile) {
+      const x = mitteX(el, L), y = H - el.y;
+      linie([x, y], [x, H + (10 + ecken.indexOf(el.von) * zeile) * u], 'mass hilfe');
+      linie([-16 * u, y], [x, y], 'mass hilfe');
+    }
+
+    ecken.forEach((von, i) => {
+      const y = H + (10 + i * zeile) * u, start = von === 'r' ? L : 0;
+      const liste = werte(teile.filter(t => t.el.von === von), 'x')
+        .map(m => ({ ...m, ort: von === 'r' ? L - m.wert : m.wert })).sort((a, b) => a.ort - b.ort);
+      linie([start, y], [von === 'r' ? liste[0].ort : liste[liste.length - 1].ort, y]);
+      for (const x of [start, ...liste.map(m => m.ort)]) linie([x, y - 4 * u], [x, y + 4 * u]);
+      const orte = entzerrt(liste.map(m => m.ort), 14 * massfaktor * u);
+      liste.forEach((m, j) => schrift(orte[j], y + 20 * massfaktor * u, zahl(m.wert), klasse(m), 12, -90));
+    });
+
+    const x = -16 * u, hoehen = werte(teile, 'y').map(m => ({ ...m, ort: H - m.wert })).sort((a, b) => a.ort - b.ort);
+    linie([x, H], [x, hoehen[0].ort]);
+    for (const y of [H, ...hoehen.map(m => m.ort)]) linie([x - 4 * u, y], [x + 4 * u, y]);
+    const orte = entzerrt(hoehen.map(m => m.ort), 14 * massfaktor * u);
+    hoehen.forEach((m, j) => schrift(x - 20 * massfaktor * u, orte[j], zahl(m.wert), klasse(m), 12));
+  }
 }
