@@ -19,7 +19,8 @@ function anpassen(raum) {
   raum.wandnotizen ??= [];
   raum.marken ??= [];
   raum.elemente ??= [];
-  if (umlauf(raum.punkte) < 0 && !raum.oeffnungen.length && !raum.wandnotizen.length && !raum.elemente.length) {
+  raum.decke ??= [];
+  if (umlauf(raum.punkte) < 0 && !raum.oeffnungen.length && !raum.wandnotizen.length && !raum.elemente.length && !raum.decke.length) {
     raum.punkte = [raum.punkte[0], ...raum.punkte.slice(1).reverse()];
     raum.masse = [...raum.masse].reverse();
   }
@@ -212,6 +213,7 @@ function zielWert() {
     return ziel.feld === 'y' ? el.y : ziel.feld === 'l' ? mitteX(el, L) : L - mitteX(el, L);
   }
   if (ziel.art === 'wand') return r.masse[ziel.i];
+  if (ziel.art === 'decke') return r.decke[ziel.k].ref[ziel.feld].d;
   if (ziel.art === 'hoehe') return r.h;
   const o = r.oeffnungen[ziel.j];
   return ziel.feld === 'a' || ziel.feld === 'ar' ? abstand(r, o, ziel.feld) : o[ziel.feld];
@@ -223,7 +225,7 @@ function abstand(r, o, feld) {
   return feld === 'a' ? ab : g.laengen[o.wand] - ab - breite;
 }
 
-const nimmtMass = () => ['raum', 'wand'].includes(ansicht.seite) && ['wand', 'hoehe', 'oeff', 'elem'].includes(ziel?.art);
+const nimmtMass = () => ['raum', 'wand'].includes(ansicht.seite) && ['wand', 'hoehe', 'oeff', 'elem', 'decke'].includes(ziel?.art);
 
 async function wandNotiz(i) {
   const r = raum();
@@ -259,7 +261,7 @@ function markeSetzen(q) {
 }
 
 function setzeWert(wert) {
-  if (!nimmtMass()) return;
+  if (!nimmtMass() || (ziel.art === 'decke' && wert == null)) return;
   merken();
   const r = raum();
   if (ziel.art === 'elem') {
@@ -270,6 +272,11 @@ function setzeWert(wert) {
       // Nach dem seitlichen Abstand gleich die Höhe
       if (!el.gemessen.y) ziel = { ...ziel, feld: 'y' };
     }
+  } else if (ziel.art === 'decke') {
+    const ref = r.decke[ziel.k].ref;
+    Object.assign(ref[ziel.feld], { d: wert, gemessen: true });
+    // Nach dem ersten Abstand gleich der zweite
+    if (!ref[1 - ziel.feld].gemessen) ziel = { ...ziel, feld: 1 - ziel.feld };
   } else if (ziel.art === 'wand') {
     r.masse[ziel.i] = wert;
     if (wert != null) waehleOffene(ziel.i + 1);
@@ -299,7 +306,7 @@ function neuerMesswert(meter) {
 
 async function tippeWert() {
   const alt = zielWert();
-  const text = await frage('Maß in Metern', { wert: alt == null ? '' : String(+alt.toFixed(3)).replace('.', ','), zahlen: true, text: ['oeff', 'elem'].includes(ziel.art) ? '' : 'Leer lassen, um das Maß zu entfernen.' });
+  const text = await frage('Maß in Metern', { wert: alt == null ? '' : String(+alt.toFixed(3)).replace('.', ','), zahlen: true, text: ['oeff', 'elem', 'decke'].includes(ziel.art) ? '' : 'Leer lassen, um das Maß zu entfernen.' });
   if (text === null) return;
   if (text === '') { if (!['oeff', 'elem'].includes(ziel.art)) setzeWert(null); return; }
   const meter = Number(text.replace(',', '.'));
@@ -352,6 +359,8 @@ function zeigePanel() {
       taste('Entfernen', () => { merken(); r.marken.splice(k, 1); ziel = null; speichern(); zeigen(); }, { className: 'gefahr' }),
       taste('Text ändern', () => markenText(k)),
       taste('Fertig', () => { waehleOffene(0); zeigen(); }, { className: 'haupt' })));
+  } else if (ziel?.art === 'decke') {
+    inhalt.push(...deckenPanel(kopf, wertTaste, taste));
   } else if (ziel?.art === 'oeff') {
     const o = r.oeffnungen[ziel.j];
     inhalt.push(kopf(`${NAMEN[o.typ]} in Wand ${buchstabe(o.wand)}`, 'Feld antippen, dann messen', wertTaste()));
@@ -384,6 +393,9 @@ function zeigePanel() {
       taste('+ Fenster', () => neueOeffnung('fenster')),
       taste(r.h == null ? 'Raumhöhe' : `Höhe ${r.hSchaetz ? '~' : ''}${zahl(r.h)}`, () => { ziel = { art: 'hoehe' }; zeigen(); }),
       taste('Notiz', () => { ziel = { art: 'notizwahl', wand: ziel?.art === 'wand' ? ziel.i : null }; zeigen(); })));
+    inhalt.push(h('div', { className: 'reihe' },
+      taste('+ Lampe', () => deckeNeu('lampe')),
+      taste('+ Rauchmelder', () => deckeNeu('melder'))));
     inhalt.push(h('div', { className: 'reihe breit' }, taste('Wandansicht', () => {
       if (ziel?.art === 'wand') return gehe('wand', { w: ziel.i });
       ziel = { art: 'wandwahl' };
@@ -516,10 +528,15 @@ function umbauAbschliessen() {
   const uebertrage = liste => ecken.map((_, k) => k < behalten - 1 ? liste[(erste + k) % n] : undefined);
   const orte = r.marken.map(m => markenOrt(alt, m));
   const ursprung = alt.punkte[erste];
+  const decke = r.decke.map(t => ({ t, ort: deckenOrt(alt, t) }));
   r.punkte = ecken.map(p => [...p]);
   r.masse = uebertrage(r.masse).map(m => m ?? null);
   r.wandnotizen = uebertrage(r.wandnotizen).map(t => t ?? '');
   for (const liste of ['oeffnungen', 'elemente']) r[liste] = r[liste].filter(x => neu.has(x.wand)).map(x => ({ ...x, wand: neu.get(x.wand) }));
+  const jetzt = loese(r);
+  r.decke = decke.map(({ t, ort }) => ({ ...t, ref: t.ref.every(b => neu.has(b.wand))
+    ? t.ref.map(b => ({ ...b, wand: neu.get(b.wand) }))
+    : deckenBezug(jetzt, [ort[0] - ursprung[0], ort[1] - ursprung[1]]) }));
   const box = rahmen(loese(r));
   r.marken.forEach((m, k) => {
     m.x = (orte[k][0] - ursprung[0] - box.x) / box.b;
@@ -826,6 +843,8 @@ function treffer(q) {
   };
   const k = r.marken.findIndex(m => { const p = markenOrt(g, m); return Math.hypot(q[0] - p[0], q[1] - p[1]) < 20 * px; });
   if (k >= 0) return { art: 'marke', k };
+  const t = r.decke.findIndex(t => { const p = deckenOrt(g, t); return Math.hypot(q[0] - p[0], q[1] - p[1]) < 22 * px; });
+  if (t >= 0) return { art: 'decke', k: t, feld: 0 };
   const j = naechste(r.oeffnungen.map(o => { const l = lage(r, g, o); return [l.von, l.bis]; }), 22);
   if (j >= 0) return { art: 'oeff', j, feld: 'b' };
   const i = naechste(g.punkte.map((a, i) => [a, g.punkte[(i + 1) % g.punkte.length]]), 34);
@@ -918,7 +937,10 @@ $('blatt').addEventListener('pointerdown', e => {
   if (ansicht.seite !== 'raum') return;
   const t = treffer(q);
   if (t?.art === 'marke' && ziel?.art !== 'setzen') spur.schieben = { k: t.k, vorher: JSON.stringify(daten) };
-  else if (t?.art === 'oeff') {
+  else if (t?.art === 'decke' && ziel?.art !== 'setzen' && ziel?.art !== 'wandwahl') {
+    const p = deckenOrt(loese(raum()), raum().decke[t.k]);
+    spur.schieben = { decke: t.k, x: p[0], y: p[1], vorher: JSON.stringify(daten) };
+  } else if (t?.art === 'oeff') {
     const r = raum(), l = lage(r, loese(r), r.oeffnungen[t.j]);
     spur.schieben = { j: t.j, ab: l.ab, ux: l.ux, uy: l.uy, vorher: JSON.stringify(daten) };
   } else if (ziel?.art !== 'setzen' && ziel?.art !== 'wandwahl') {
@@ -959,6 +981,10 @@ $('blatt').addEventListener('pointermove', e => {
     el.y = runde(Math.max(0, Math.min(H, s.y - (q[1] - start[1]))));
     el.gemessen = { x: false, y: false };
     beimZiehen({ art: 'elem', k: s.bauteil, feld: el.von });
+  } else if (spur.schieben?.decke != null && spur.bewegt) {
+    const s = spur.schieben, start = spur.punkte[0];
+    deckeSetzen(loese(raum()), raum().decke[s.decke], [s.x + q[0] - start[0], s.y + q[1] - start[1]]);
+    beimZiehen({ art: 'decke', k: s.decke, feld: 0 });
   } else if (spur.schieben?.k != null && spur.bewegt) {
     const m = raum().marken[spur.schieben.k], box = rahmen(loese(raum()));
     m.x = (q[0] - box.x) / box.b;
@@ -1045,7 +1071,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, d
     for (const r of raeume) {
       const k = kennzahlen(r), svg = element('svg', {});
       const blatt = grundrissBlatt(k.punkte);
-      grundriss(svg, { ...r, ...(notizen ? {} : { marken: [], wandnotizen: [] }), ...(elektro ? {} : { elemente: [] }) }, { breite: blatt.b / PDF_PUNKT, hoehe: blatt.h / PDF_PUNKT });
+      grundriss(svg, { ...r, ...(notizen ? {} : { marken: [], wandnotizen: [] }), ...(elektro ? {} : { elemente: [], decke: [] }) }, { breite: blatt.b / PDF_PUNKT, hoehe: blatt.h / PDF_PUNKT, deckenmasse: true });
       pdf.seite(r.name, `${p.name}, ${datum}`);
       pdf.plan(svg, blatt.b / blatt.h, blatt.b);
       pdf.tabelle(['Bodenfläche', 'Wandfläche', 'Umfang', 'Raumhöhe', 'Raumvolumen'],
@@ -1063,6 +1089,10 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, d
           if (tueren.length) pdf.tabelle(['Tür', 'Anschlag (von innen gesehen)'], tueren.map(o => ['in ' + buchstabe(o.wand), tuerText(o)]), [1, 4]);
         }
       }
+      if (tabellen && elektro && r.decke.length) {
+        const abstand_ = b => `${buchstabe(b.wand)}: ${zahl(b.d)} m${b.gemessen ? '' : ' *'}`;
+        pdf.tabelle(['Nr.', 'Decke', 'Beschriftung', 'Von Wand', 'Von Wand'], r.decke.map((t, i) => [i + 1, DECKE[t.typ].name, t.text || '–', ...t.ref.map(abstand_)]), [1, 3, 4, 3, 3]);
+      }
       if (notizen) {
         const zeilen = [
           ...(r.notiz ? [['Raum', r.notiz]] : []),
@@ -1073,7 +1103,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, d
       }
       pdf.text(['Winkel wie gezeichnet, nicht gemessen.',
         r.oeffnungen.length ? 'Türen und Fenster sind von der Wandfläche abgezogen.' : '',
-        r.oeffnungen.length && tabellen ? '* Standard- oder geschätzter Wert, nicht gemessen.' : '',
+        (r.oeffnungen.length || (elektro && r.decke.length)) && tabellen ? '* Standard- oder geschätzter Wert, nicht gemessen.' : '',
         r.oeffnungen.some(o => !o.gemessen.b || !o.gemessen.h) && !tabellen ? 'Dabei wurden auch Standardmaße verwendet.' : '',
         warnung(r)].filter(Boolean).join(' '));
       // Je Wand mit Türen, Fenstern, Steckdosen oder Schaltern eine eigene Seite

@@ -110,7 +110,7 @@ function winkelZeichnen(ziel, punkte, u, massfaktor = 1) {
 
 // Zeichnet den Grundriss in ein Feld von breite × hoehe Bildpunkten.
 // u = Meter je Bildpunkt, damit Schrift und Linien immer gleich groß erscheinen.
-function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false, wandfaktor = 1, massfaktor = 1, zoom = null }) {
+function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false, wandfaktor = 1, massfaktor = 1, zoom = null, deckenmasse = false }) {
   const g = loese(raum);
   // Nach außen öffnende Türen brauchen auch Platz
   const ecken = [...g.punkte, ...(raum.oeffnungen ?? []).filter(o => o.typ === 'tuer' && o.richtung === 'aussen').map(o => tuerLage(raum, g, o).auf)];
@@ -196,6 +196,7 @@ function grundriss(svg, raum, { breite, hoehe, ziel = null, klein = false, wandf
       svg.append(element('path', { d: `M${t.dreh} L${t.auf} A${t.breite} ${t.breite} 0 0 ${t.bogen} ${t.ende}`, class: 'tuer' + gewaehlt, 'stroke-width': (gewaehlt ? 3 : 1.5) * u }));
     }
   });
+  if (!klein) deckeZeichnen(svg, raum, g, { u, massfaktor, ziel, masse: deckenmasse });
   // Nummerierte Markierungen, Lage relativ zum Umriss
   if (!klein) (raum.marken ?? []).forEach((m, k) => {
     const [x, y] = markenOrt(g, m);

@@ -21,7 +21,7 @@ function planInsPdf(doc, svg, x, y, breite) {
       doc.setFillColor(...FARBEN.boden);
       doc.lines(p.slice(1).map((q, i) => [q[0] - p[i][0], q[1] - p[i][1]]), p[0][0], p[0][1], [1, 1], 'F', true);
     } else if (e.tagName === 'line') {
-      const farbe = klasse === 'wand wahl' ? FARBEN.fenster : klasse.startsWith('wand') ? FARBEN.tinte : klasse === 'luecke' ? [255, 255, 255] : klasse.startsWith('fenster') ? FARBEN.fenster : FARBEN.mass;
+      const farbe = klasse === 'wand wahl' ? FARBEN.fenster : klasse.startsWith('wand') ? FARBEN.tinte : klasse === 'luecke' ? [255, 255, 255] : klasse.startsWith('fenster') ? FARBEN.fenster : klasse.startsWith('deckenzeichen') ? FARBEN.tinte : FARBEN.mass;
       doc.setLineCap(klasse.startsWith('wand') ? 'projecting' : 'butt');
       if (klasse === 'mass hilfe') doc.setLineDashPattern([0.6, 0.8], 0);
       linie([[zahlVon(e, 'x1'), zahlVon(e, 'y1')], [zahlVon(e, 'x2'), zahlVon(e, 'y2')]], farbe, zahlVon(e, 'stroke-width'));
@@ -38,6 +38,8 @@ function planInsPdf(doc, svg, x, y, breite) {
       linie([[vonX, vonY], ...bogen], FARBEN.tinte, zahlVon(e, 'stroke-width'));
     } else if (e.tagName === 'circle' && klasse === 'drehknopf') {
       doc.setDrawColor(...FARBEN.tinte).setLineWidth(zahlVon(e, 'stroke-width') * f).circle(...P(zahlVon(e, 'cx'), zahlVon(e, 'cy')), zahlVon(e, 'r') * f, 'S');
+    } else if (e.tagName === 'circle' && klasse.startsWith('decke')) {
+      doc.setDrawColor(...FARBEN.tinte).setFillColor(255, 255, 255).setLineWidth(zahlVon(e, 'stroke-width') * f).circle(...P(zahlVon(e, 'cx'), zahlVon(e, 'cy')), zahlVon(e, 'r') * f, 'FD');
     } else if (e.tagName === 'circle') {
       doc.setFillColor(...(klasse === 'loch' ? FARBEN.tinte : FARBEN.laser)).circle(...P(zahlVon(e, 'cx'), zahlVon(e, 'cy')), zahlVon(e, 'r') * f, 'F');
     } else if (e.tagName === 'rect') {

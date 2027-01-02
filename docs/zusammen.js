@@ -69,13 +69,14 @@ function liste(h = [], d = [], alt = [], art, fuehre) {
 
 function raumZusammen(h, d, alt) {
   // Wurde der Umriss verändert, können sich die Wände verschoben haben: dann darf die andere Seite nichts an Wänden geändert haben
-  const anWaenden = r => ['punkte', 'masse', 'oeffnungen', 'elemente', 'wandnotizen', 'marken'].some(k => !gleich(r[k], alt[k]));
+  const anWaenden = r => ['punkte', 'masse', 'oeffnungen', 'elemente', 'wandnotizen', 'marken', 'decke'].some(k => !gleich(r[k] ?? [], alt[k] ?? []));
   if (!gleich(h.punkte, d.punkte) && ((!gleich(h.punkte, alt.punkte) && anWaenden(d)) || (!gleich(d.punkte, alt.punkte) && anWaenden(h)))) throw new Konflikt();
   return objekt(h, d, alt, {
     masse: jeStelle,
     wandnotizen: jeStelle,
     oeffnungen: (a, b, c) => liste(a, b, c, 'oeffnung', (x, y, z) => objekt(x, y, z, { gemessen: objekt }, ['a', 'von'])),
     elemente: (a, b, c) => liste(a, b, c, 'bauteil', (x, y, z) => objekt(x, y, z, {}, ['wand', 'von', 'x', 'y', 'gemessen'])),
+    decke: (a, b, c) => liste(a, b, c, 'decke', (x, y, z) => objekt(x, y, z)),
     marken: (a, b, c) => liste(a, b, c, 'marke', (x, y, z) => objekt(x, y, z, {}, ['x', 'y'])),
   });
 }

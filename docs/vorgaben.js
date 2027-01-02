@@ -8,7 +8,7 @@ const ARTEN = {
   regler: [['Dimmer', 'DIM'], ['Thermostat', 'RT']],
 };
 const PDF_HAKEN = {
-  mitDeckblatt: 'Deckblatt', mitTabellen: 'Maßtabellen', mitElektro: 'Steckdosen, Schalter, Regler', mitWaende: 'Wandansichten',
+  mitDeckblatt: 'Deckblatt', mitTabellen: 'Maßtabellen', mitElektro: 'Elektro (Dosen, Schalter, Lampen, Melder)', mitWaende: 'Wandansichten',
   mitBemassung: 'Maße in den Wandzeichnungen', mitFotos: 'Fotos', mitNotizen: 'Notizen und Markierungen', mitStueckliste: 'Stückliste',
 };
 

@@ -235,6 +235,9 @@ svg text.wahl { fill: var(--laser); }
 .bogen { fill: none; stroke: var(--fenster); }
 svg text.winkel { fill: var(--fenster); }
 .nadel { fill: var(--laser); }
+.decke { fill: var(--weiss); stroke: var(--tinte); }
+.deckenzeichen { stroke: var(--tinte); }
+.decke.wahl, .deckenzeichen.wahl, .mass.wahl { stroke: var(--laser); }
 svg text.ecke { fill: #fff; stroke: var(--tinte); }
 .vorschau { fill: rgb(224 48 43 / .08); stroke: var(--laser); stroke-width: 2px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .bogen { fill: none; stroke: var(--fenster); }
