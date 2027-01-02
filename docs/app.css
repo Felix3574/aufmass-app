@@ -198,6 +198,8 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 .artneu p { min-height: 0; margin: 0; color: var(--laser); font-size: .85rem; }
 .artneu select { border: 1px solid var(--kante); border-radius: 10px; background: var(--weiss); color: var(--tinte); font: inherit; padding: 0 10px; }
 #einstellungen .artneu input { font-size: 1rem; min-width: 0; min-height: 44px; }
+#einstellungen [data-seite=ton] fieldset div { flex-direction: column; }
+#einstellungen [data-seite=ton] fieldset label { min-height: 44px; }
 #einstellungen .hinweis { color: var(--leise); font-size: .8rem; margin: 8px 0 0; }
 #einstellungen img { display: block; max-width: 100%; max-height: 80px; margin: 10px 0 0; border: 1px solid var(--kante); border-radius: 8px; }
 #einstellungen .logowahl, #einstellungen [data-seite=pdf] button { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid var(--kante); border-radius: 10px; }

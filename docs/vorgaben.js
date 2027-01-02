@@ -167,7 +167,7 @@ function pdfSeite() {
   ];
 }
 
-const SEITEN = { elektro: elektroSeite, masse: massSeite, pdf: pdfSeite };
+const SEITEN = { elektro: elektroSeite, masse: massSeite, pdf: pdfSeite, ton: tonSeite };
 function zeigeReiter(name) {
   for (const knopf of document.querySelectorAll('#ereiter button')) knopf.setAttribute('aria-selected', knopf.dataset.reiter === name);
   for (const seite of document.querySelectorAll('#einstellungen [data-seite]')) {

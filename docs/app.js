@@ -300,7 +300,7 @@ function setzeWert(wert) {
 
 function neuerMesswert(meter) {
   letzterWert = meter;
-  if (nimmtMass() && !$('dialog').open) setzeWert(meter);
+  if (nimmtMass() && !$('dialog').open) { setzeWert(meter); spieleTon(); }
   else toast(`Gemessen: ${zahl(meter, 3)} m. Zum Eintragen einen Raum öffnen und ein Feld antippen.`);
 }
 
