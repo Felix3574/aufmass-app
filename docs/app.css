@@ -206,7 +206,7 @@ rect.fenster { fill: var(--glas); stroke: var(--fenster); }
 .dose { fill: var(--weiss); stroke: var(--tinte); }
 .dose.wahl { stroke: var(--laser); }
 .loch { fill: var(--tinte); }
-.wippe { fill: none; stroke: var(--tinte); }
+.wippe, .drehknopf { fill: none; stroke: var(--tinte); }
 .hilf { stroke: var(--laser); stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; stroke-width: 1.5px; }
 .reihe.breit button { min-height: 48px; }
 /* Hintergrund der Zeichnung; ohne Einstellung Punkte */

@@ -4,6 +4,7 @@
 const BAUTEILE = {
   steckdose: { name: 'Steckdose', y: 0.3 },
   schalter: { name: 'Schalter', y: 1.05 },
+  regler: { name: 'Regler', y: 1.05 },
 };
 const RAHMEN = 0.08;   // Breite eines Einsatzes in Metern
 
@@ -87,6 +88,10 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
       rechteck(cx - s / 2, cy - s / 2, s, s, 'dose' + gewaehlt, gewaehlt ? 2.5 : mindest ? 1.5 : 0.7);
       if (el.typ === 'steckdose') {
         for (const d of [-0.16, 0.16]) svg.append(element('circle', { cx: cx + (el.hoch ? 0 : d * s), cy: cy + (el.hoch ? d * s : 0), r: s * 0.08, class: 'loch' }));
+      } else if (el.typ === 'regler') {
+        // Drehknopf mit Zeiger
+        svg.append(element('circle', { cx, cy, r: s * 0.3, class: 'drehknopf', 'stroke-width': (mindest ? 1.2 : 0.5) * u }),
+          strecke([cx, cy], [cx + s * 0.21, cy - s * 0.21], 'wand zeiger', s * 0.08));
       } else {
         const [wb, wh] = el.hoch ? [0.6, 0.44] : [0.44, 0.6];
         rechteck(cx - s * wb / 2, cy - s * wh / 2, s * wb, s * wh, 'wippe', mindest ? 1.2 : 0.5);

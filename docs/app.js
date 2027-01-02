@@ -622,7 +622,8 @@ function zeigeWandPanel() {
     else inhalt.push(kopf('Blick auf die Wand', 'Hinzufügen, dann verschieben oder messen'));
     inhalt.push(h('div', { className: 'reihe breit' },
       taste('+ Steckdose', () => neuesBauteil('steckdose'), { className: 'haupt' }),
-      taste('+ Schalter', () => neuesBauteil('schalter'), { className: 'haupt' })));
+      taste('+ Schalter', () => neuesBauteil('schalter'), { className: 'haupt' }),
+      taste('+ Regler', () => neuesBauteil('regler'), { className: 'haupt' })));
     if (r.h == null) inhalt.push(h('div', { className: 'reihe' }, taste('Raumhöhe messen', () => { ziel = { art: 'hoehe' }; zeigen(); })));
     inhalt.push(h('div', { className: 'reihe breit' }, taste('Fertig', () => history.back())));
   }
@@ -1097,7 +1098,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, d
         const bilder = teile.filter(({ el }) => fotos[el.foto]);
         if (bilder.length) pdf.fotos(bilder.map(({ el, k }) => ({ bild: fotos[el.foto], text: `${k + 1}: ${BAUTEILE[el.typ].name}` })));
         if (tabellen) pdf.text([offen.length ? 'Türen und Fenster: Maße von der Ecke bis zur Kante.' : '',
-          teile.length ? 'Steckdosen und Schalter: Maße bis zur Mitte.' : '',
+          teile.length ? 'Steckdosen, Schalter und Regler: Maße bis zur Mitte.' : '',
           'Von innen gesehen, Höhe ab Boden. * berechnet oder geschätzt, nicht gemessen.'].filter(Boolean).join(' '));
       });
     }

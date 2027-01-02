@@ -36,6 +36,8 @@ function planInsPdf(doc, svg, x, y, breite) {
       });
       bogen[12] = [bisX, bisY];
       linie([[vonX, vonY], ...bogen], FARBEN.tinte, zahlVon(e, 'stroke-width'));
+    } else if (e.tagName === 'circle' && klasse === 'drehknopf') {
+      doc.setDrawColor(...FARBEN.tinte).setLineWidth(zahlVon(e, 'stroke-width') * f).circle(...P(zahlVon(e, 'cx'), zahlVon(e, 'cy')), zahlVon(e, 'r') * f, 'S');
     } else if (e.tagName === 'circle') {
       doc.setFillColor(...(klasse === 'loch' ? FARBEN.tinte : FARBEN.laser)).circle(...P(zahlVon(e, 'cx'), zahlVon(e, 'cy')), zahlVon(e, 'r') * f, 'F');
     } else if (e.tagName === 'rect') {
