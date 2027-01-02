@@ -56,6 +56,21 @@ main { flex: 1; min-height: 0; }
 footer { display: flex; gap: 10px; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); }
 footer:empty { display: none; }
 footer button { flex: 1; min-height: 52px; }
+footer:has(.breit) { flex-wrap: wrap; }
+footer button.breit { flex-basis: 100%; }
+#stueckliste .skopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#stueckliste { background: var(--grund); }
+#stueckliste h2 { margin: 0; }
+#stueckliste .swahl { display: flex; gap: 6px; margin-top: 10px; }
+#stueckliste .swahl button { flex: 1; }
+#stueckliste .swahl button[aria-pressed=true] { background: var(--haupt); border-color: var(--haupt); color: #fff; font-weight: 600; }
+#stueckliste section { background: var(--weiss); border-radius: 12px; padding: 6px 14px 10px; margin-top: 10px; }
+#stueckliste h3 { margin: 8px 0 0; font-size: 1.05rem; }
+#stueckliste h4 { margin: 10px 0 0; font-size: .85rem; font-weight: 400; color: var(--leise); }
+.szeile { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--kante); }
+.szeile span { min-width: 0; overflow-wrap: anywhere; }
+#listeteilen { width: 100%; margin-top: 12px; }
+#smeldung:empty { display: none; }
 
 #editor { display: flex; flex-direction: column; }
 #kennzahlen { display: flex; background: var(--weiss); border-bottom: 1px solid var(--kante); }

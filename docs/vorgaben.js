@@ -9,7 +9,7 @@ const ARTEN = {
 };
 const PDF_HAKEN = {
   mitDeckblatt: 'Deckblatt', mitTabellen: 'Maßtabellen', mitElektro: 'Steckdosen, Schalter, Regler', mitWaende: 'Wandansichten',
-  mitBemassung: 'Maße in den Wandzeichnungen', mitFotos: 'Fotos', mitNotizen: 'Notizen und Markierungen',
+  mitBemassung: 'Maße in den Wandzeichnungen', mitFotos: 'Fotos', mitNotizen: 'Notizen und Markierungen', mitStueckliste: 'Stückliste',
 };
 
 function vorgaben() {

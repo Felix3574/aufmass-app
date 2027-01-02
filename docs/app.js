@@ -177,6 +177,7 @@ function zeigeRaeume() {
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Raum in diesem Projekt.' }));
   $('liste').replaceChildren(h('button', { id: 'deckblattknopf', textContent: projekt().deckblatt ? 'Deckblatt bearbeiten' : 'Deckblatt gestalten', onclick: () => zeigeDeckblatt() }), h('div', {}, ...liste), h('button', { className: 'link', textContent: 'Projekt löschen', onclick: projektLoeschen }));
   $('aktion').replaceChildren(
+    h('button', { className: 'breit', textContent: '☰ Stückliste', onclick: () => zeigeStueckliste(), disabled: !projekt().raeume.length }),
     h('button', { textContent: 'Als PDF speichern', onclick: () => pdfAuswahl([projekt()]), disabled: !projekt().raeume.length }),
     h('button', { className: 'haupt', textContent: 'Raum hinzufügen', onclick: () => gehe('neu') }));
 }
@@ -1027,7 +1028,7 @@ function grundrissBlatt(punkte) {
 
 const hoehenText = r => r.h && r.hSchaetz ? `${zahl(r.h)} m (Vorgabe)` : r.h ? `${zahl(r.h)} m` : '–';
 
-function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, deckblatt, fotos = {} }) {
+function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, deckblatt, stueckliste, fotos = {} }) {
   const datum = new Date().toLocaleDateString('de-DE');
   const wert = (x, einheit) => x == null ? '–' : `${zahl(x)} ${einheit}`;
   const pdf = neuesPdf();
@@ -1113,6 +1114,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, d
           'Von innen gesehen, Höhe ab Boden. * berechnet oder geschätzt, nicht gemessen.'].filter(Boolean).join(' '));
       });
     }
+    if (stueckliste && elektro) stuecklistePdf(pdf, p.name, raeume, datum);
   }
   return pdf.doc;
 }
@@ -1151,7 +1153,7 @@ function pdfAuswahl(projekte) {
   d.addEventListener('close', () => {
     if (d.returnValue !== 'ja') return;
     const auswahl = gruppen.map(g => ({ p: g.p, raeume: g.p.raeume.filter((_, i) => g.raeume[i].box.checked) })).filter(a => a.raeume.length);
-    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked, elektro: $('mitElektro').checked, bemassung: $('mitBemassung').checked, waende: $('mitWaende').checked, mitFotos: $('mitFotos').checked && $('mitWaende').checked, deckblatt: $('mitDeckblatt').checked });
+    if (auswahl.length) pdfLaden(auswahl, { tabellen: $('mitTabellen').checked, notizen: $('mitNotizen').checked, elektro: $('mitElektro').checked, bemassung: $('mitBemassung').checked, waende: $('mitWaende').checked, mitFotos: $('mitFotos').checked && $('mitWaende').checked, deckblatt: $('mitDeckblatt').checked, stueckliste: $('mitStueckliste').checked });
   }, { once: true });
 }
 
