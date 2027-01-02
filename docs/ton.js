@@ -1,10 +1,11 @@
-// Kurzer Ton, wenn ein Messwert vom Laser eingetragen wurde; gilt nur auf diesem Gerät
+// Kurzer Ton oder Vibration, wenn ein Messwert vom Laser eingetragen wurde; gilt nur auf diesem Gerät
 'use strict';
 
 const S_TON = 'aufmass-ton';
 // Je Ton: [Frequenz in Hz, Beginn und Dauer in Sekunden]
 const TOENE = {
   aus: { name: 'Aus', folge: [] },
+  vibrieren: { name: 'Nur vibrieren', folge: [], vibration: 200 },
   piep: { name: 'Kurzer Piep', folge: [[1200, 0, 0.12]] },
   doppel: { name: 'Doppelpiep', folge: [[1200, 0, 0.08], [1200, 0.14, 0.08]] },
   gong: { name: 'Gong', folge: [[660, 0, 0.45], [880, 0.12, 0.5]] },
@@ -24,7 +25,9 @@ function tonBereit() {
 document.addEventListener('pointerdown', () => { if (tonWahl() !== 'aus') tonBereit(); });
 
 function spieleTon(art = tonWahl()) {
-  const folge = TOENE[art].folge, k = folge.length && tonBereit();
+  const { folge, vibration } = TOENE[art];
+  if (vibration) navigator.vibrate?.(vibration);   // nicht jedes Gerät kann das
+  const k = folge.length && tonBereit();
   if (!k) return;
   for (const [hz, ab, dauer] of folge) {
     const t = k.currentTime + ab, quelle = k.createOscillator(), laut = k.createGain();
@@ -40,9 +43,9 @@ function spieleTon(art = tonWahl()) {
 }
 
 function tonSeite() {
-  const hinweis = neu('p', { className: 'hinweis', textContent: 'Erklingt, wenn ein Messwert vom Laser eingetragen wurde. Beim Antippen hörst du die Probe. Die Lautstärke stellst du am Gerät ein (Medien).' });
-  return [gruppe('Ton beim Übertragen',
-    umschalter('Tonart', Object.entries(TOENE).map(([id, t]) => [id, t.name]), tonWahl(), id => {
+  const hinweis = neu('p', { className: 'hinweis', textContent: 'Kommt, wenn ein Messwert vom Laser eingetragen wurde. Beim Antippen gibt es eine Probe. Die Lautstärke stellst du am Gerät ein (Medien). Vibrieren geht nur am Handy.' });
+  return [gruppe('Signal beim Übertragen',
+    umschalter('Art', Object.entries(TOENE).map(([id, t]) => [id, t.name]), tonWahl(), id => {
       try { localStorage.setItem(S_TON, id); } catch { /* gilt dann nicht */ }
       spieleTon(id);
     }),
