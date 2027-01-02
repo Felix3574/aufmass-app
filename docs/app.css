@@ -69,6 +69,16 @@ footer button.breit { flex-basis: 100%; }
 #stueckliste h4 { margin: 10px 0 0; font-size: .85rem; font-weight: 400; color: var(--leise); }
 .szeile { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--kante); }
 .szeile span { min-width: 0; overflow-wrap: anywhere; }
+#stueckliste .swahl[hidden] { display: none; }
+#stueckliste label.szeile { align-items: center; }
+#stueckliste .szeile b { text-align: right; }
+#stueckliste .szeile.summe span { font-weight: 600; }
+#stueckliste .szeile input { width: 5em; min-height: 38px; text-align: right; font-size: 1rem; }
+#stueckliste .fwahl { display: flex; gap: 4px; flex: none; }
+#stueckliste .fwahl button { min-width: 44px; min-height: 38px; padding: 0 10px; }
+#stueckliste .fwahl button[aria-pressed=true] { background: var(--haupt); border-color: var(--haupt); color: #fff; }
+#stueckliste .hinweis { color: var(--leise); font-size: .8rem; margin: 8px 0 0; }
+#stueckliste section .szeile:has(.fwahl) { align-items: center; }
 #listeteilen { width: 100%; margin-top: 12px; }
 #smeldung:empty { display: none; }
 

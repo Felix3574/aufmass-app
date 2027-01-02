@@ -178,7 +178,7 @@ function zeigeRaeume() {
   if (!liste.length) liste.push(h('p', { className: 'leer', textContent: 'Noch kein Raum in diesem Projekt.' }));
   $('liste').replaceChildren(h('button', { id: 'deckblattknopf', textContent: projekt().deckblatt ? 'Deckblatt bearbeiten' : 'Deckblatt gestalten', onclick: () => zeigeDeckblatt() }), h('div', {}, ...liste), h('button', { className: 'link', textContent: 'Projekt löschen', onclick: projektLoeschen }));
   $('aktion').replaceChildren(
-    h('button', { className: 'breit', textContent: '☰ Stückliste', onclick: () => zeigeStueckliste(), disabled: !projekt().raeume.length }),
+    h('button', { className: 'breit', textContent: '☰ Material', onclick: () => zeigeStueckliste(), disabled: !projekt().raeume.length }),
     h('button', { textContent: 'Als PDF speichern', onclick: () => pdfAuswahl([projekt()]), disabled: !projekt().raeume.length }),
     h('button', { className: 'haupt', textContent: 'Raum hinzufügen', onclick: () => gehe('neu') }));
 }

@@ -36,23 +36,29 @@ function stuecklisteText(projektName, raeume, jeRaum) {
   return [`Stückliste ${projektName}`, ...teile].join('\n\n');
 }
 
-let stueckJeRaum = false;
+let stueckJeRaum = false, materialReiter = 'elektro';
 function zeigeStueckliste() {
   const { name, raeume } = projekt();
   const zeile = ([text, n]) => h('div', { className: 'szeile' }, h('span', { textContent: text }), h('b', { textContent: String(n) }));
   const karte = (titel, liste) => h('section', {}, ...(titel ? [h('h3', { textContent: titel })] : []),
     ...teileDer(liste).flatMap(([name, zeilen]) => [h('h4', { textContent: name }), ...zeilen.map(zeile)]));
-  const belegt = belegte(raeume);
-  $('sinhalt').replaceChildren(...(!belegt.length
+  const belegt = belegte(raeume), farbe = materialReiter === 'farbe';
+  for (const [id, reiter] of [['melektro', 'elektro'], ['mfarbe', 'farbe']]) {
+    $(id).setAttribute('aria-pressed', String(materialReiter === reiter));
+    $(id).onclick = () => { materialReiter = reiter; $('smeldung').textContent = ''; zeigeStueckliste(); };
+  }
+  $('sumfang').hidden = farbe;
+  $('sinhalt').replaceChildren(...(farbe ? farbeSeite(raeume, zeigeStueckliste) : !belegt.length
     ? [h('p', { className: 'leer', textContent: 'Noch keine Steckdosen, Schalter, Lampen oder Melder in diesem Projekt.' })]
     : stueckJeRaum ? belegt.map(r => karte(r.name, [r])) : [karte('', raeume)]));
   $('sganz').setAttribute('aria-pressed', String(!stueckJeRaum));
   $('sraum').setAttribute('aria-pressed', String(stueckJeRaum));
   $('sganz').onclick = () => { stueckJeRaum = false; zeigeStueckliste(); };
   $('sraum').onclick = () => { stueckJeRaum = true; zeigeStueckliste(); };
-  $('listeteilen').disabled = !belegt.length;
+  const bedarf = farbe && farbBedarf(raeume, farbWahl());
+  $('listeteilen').disabled = farbe ? !(bedarf.wand.zeilen.length || (farbWahl().decke && bedarf.decke.zeilen.length)) : !belegt.length;
   $('listeteilen').onclick = async () => {
-    const text = stuecklisteText(name, raeume, stueckJeRaum);
+    const text = farbe ? farbeText(name, raeume) : stuecklisteText(name, raeume, stueckJeRaum);
     if (navigator.share) {
       try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
