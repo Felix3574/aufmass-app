@@ -138,7 +138,7 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 #einstellungen fieldset { border: 0; margin: 12px 0 0; padding: 0; min-width: 0; }
 #einstellungen legend { color: var(--leise); font-size: .85rem; padding: 0; margin-bottom: 6px; }
 #einstellungen label { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-width: 0; min-height: 44px; cursor: pointer; }
-#einstellungen input { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; }
+#einstellungen input[type=radio] { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; }
 #einstellungen label:has(:focus-visible) { outline: 2px solid var(--fenster); outline-offset: 1px; }
 #einstellungen label:has(:checked) { font-weight: 600; }
 /* Nebeneinander als ein Schalter */
@@ -153,6 +153,33 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; ma
 .farben label:has(:checked), .kacheln label:has(:checked) { border-color: var(--akzent); }
 .farben i { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35); }
 .kacheln i { width: 100%; height: 44px; border: 1px solid var(--kante); border-radius: 8px; }
+#ereiter { display: flex; gap: 3px; padding: 3px; margin-bottom: 10px; background: var(--weiss); border-radius: 12px; }
+#ereiter button { flex: 1; min-width: 0; padding: 0 4px; border: 0; background: none; font-size: .9rem; }
+#ereiter button[aria-selected=true] { background: var(--haupt); color: #fff; font-weight: 600; }
+#einstellungen [data-seite] > section:first-child { margin-top: 0; }
+#einstellungen h4 { margin: 12px 0 2px; font-size: .85rem; font-weight: 400; color: var(--leise); }
+#einstellungen label.vzeile { justify-content: flex-start; text-align: left; gap: 10px; border-bottom: 1px solid var(--kante); padding: 4px 0; }
+#einstellungen label.vzeile:has(:checked) { font-weight: 400; }
+.vzeile span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vzeile i { font-style: normal; color: var(--leise); }
+#einstellungen .vzeile input:not([type=checkbox]) { width: 6.5em; min-height: 38px; text-align: right; font-size: 1rem; }
+#einstellungen .vzeile input[type=checkbox] { width: 22px; height: 22px; min-height: 0; flex: none; margin: 0; accent-color: var(--akzent); }
+.eigen { display: flex; align-items: center; gap: 8px; }
+.eigen { border-bottom: 1px solid var(--kante); }
+#einstellungen .eigen label.vzeile { flex: 1; min-width: 0; border: 0; }
+.eigen button { flex: none; font-size: .8rem; min-height: 36px; padding: 0 10px; }
+.artneu { display: grid; grid-template-columns: 1fr 5.5em; gap: 6px; margin-top: 14px; }
+.artneu :is(select, button, p) { grid-column: 1 / -1; min-height: 44px; }
+.artneu p { min-height: 0; margin: 0; color: var(--laser); font-size: .85rem; }
+.artneu select { border: 1px solid var(--kante); border-radius: 10px; background: var(--weiss); color: var(--tinte); font: inherit; padding: 0 10px; }
+#einstellungen .artneu input { font-size: 1rem; min-width: 0; min-height: 44px; }
+#einstellungen .hinweis { color: var(--leise); font-size: .8rem; margin: 8px 0 0; }
+#einstellungen img { display: block; max-width: 100%; max-height: 80px; margin: 10px 0 0; border: 1px solid var(--kante); border-radius: 8px; }
+#einstellungen .logowahl, #einstellungen [data-seite=pdf] button { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid var(--kante); border-radius: 10px; }
+#einstellungen [data-seite=pdf] button[hidden] { display: none; }
+.reihe.arten { flex-wrap: wrap; }
+.reihe.arten button { flex: 1 1 auto; min-width: min-content; padding: 0 10px; }
+.reihe.arten button[aria-pressed=true] { background: var(--haupt); border-color: var(--haupt); color: #fff; font-weight: 600; }
 #einstellungen .link { display: block; width: 100%; margin-top: 10px; }
 #einstellungen .stand { color: var(--leise); font-size: .8rem; text-align: center; margin: 4px 0 0; }
 .link + .link { margin-top: 4px; }

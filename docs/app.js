@@ -9,10 +9,6 @@ const VORLAGEN = [
   ['Mit Schräge', [[0,0],[3,0],[4,1],[4,3],[0,3]]],
   ['U-Form', [[0,0],[1.5,0],[1.5,1.5],[3.5,1.5],[3.5,0],[5,0],[5,3.5],[0,3.5]]],
 ];
-const STANDARD = {
-  tuer: { b: 0.885, h: 2.01, br: 0 },
-  fenster: { b: 1.2, h: 1.2, br: 0.9 },
-};
 const NAMEN = { tuer: 'Tür', fenster: 'Fenster', b: 'Breite', h: 'Höhe', a: 'Abstand links', ar: 'Abstand rechts', br: 'Brüstung' };
 
 // Ältere Räume ergänzen und auf gleichen Umlaufsinn bringen ("links" = von innen gesehen)
@@ -278,6 +274,7 @@ function setzeWert(wert) {
     if (wert != null) waehleOffene(ziel.i + 1);
   } else if (ziel.art === 'hoehe') {
     r.h = wert;
+    delete r.hSchaetz;
     if (wert != null) { if (ansicht.seite === 'raum') waehleOffene(0); else ziel = null; }
   } else {
     const o = r.oeffnungen[ziel.j];
@@ -315,7 +312,7 @@ function neueOeffnung(typ) {
   const wand = ziel?.art === 'wand' ? ziel.i : ziel?.art === 'oeff' ? r.oeffnungen[ziel.j].wand
     : g.laengen.indexOf(Math.max(...g.laengen));
   merken();
-  r.oeffnungen.push({ typ, wand, a: null, ...STANDARD[typ], gemessen: {} });
+  r.oeffnungen.push({ typ, wand, a: null, ...vorgaben()[typ], gemessen: {} });
   ziel = { art: 'oeff', j: r.oeffnungen.length - 1, feld: 'b' };
   speichern();
   zeigen();
@@ -378,13 +375,13 @@ function zeigePanel() {
       taste('Fertig', () => { waehleOffene(0); zeigen(); }, { className: 'haupt' })));
   } else {
     if (ziel?.art === 'wand') inhalt.push(kopf('Wand ' + buchstabe(ziel.i), 'Messen oder Wert antippen', wertTaste()));
-    else if (ziel?.art === 'hoehe') inhalt.push(kopf('Raumhöhe', 'Vom Boden zur Decke messen', wertTaste()));
+    else if (ziel?.art === 'hoehe') inhalt.push(kopf('Raumhöhe', r.hSchaetz ? 'Vorgabe, noch nicht gemessen' : 'Vom Boden zur Decke messen', wertTaste()));
     else inhalt.push(kopf('Nichts ausgewählt', 'Wand, Tür oder Fenster antippen'));
     inhalt.push(notizZeile(ziel?.art === 'wand' ? r.wandnotizen[ziel.i] : r.notiz));
     inhalt.push(h('div', { className: 'reihe' },
       taste('+ Tür', () => neueOeffnung('tuer')),
       taste('+ Fenster', () => neueOeffnung('fenster')),
-      taste(r.h == null ? 'Raumhöhe' : `Höhe ${zahl(r.h)}`, () => { ziel = { art: 'hoehe' }; zeigen(); }),
+      taste(r.h == null ? 'Raumhöhe' : `Höhe ${r.hSchaetz ? '~' : ''}${zahl(r.h)}`, () => { ziel = { art: 'hoehe' }; zeigen(); }),
       taste('Notiz', () => { ziel = { art: 'notizwahl', wand: ziel?.art === 'wand' ? ziel.i : null }; zeigen(); })));
     inhalt.push(h('div', { className: 'reihe breit' }, taste('Wandansicht', () => {
       if (ziel?.art === 'wand') return gehe('wand', { w: ziel.i });
@@ -548,9 +545,9 @@ function bauteilBei(q) {
 
 function neuesBauteil(typ) {
   const r = raum(), L = loese(r).laengen[ansicht.w];
-  const belegt = r.elemente.filter(el => el.wand === ansicht.w).length;
+  const belegt = r.elemente.filter(el => el.wand === ansicht.w).length, v = vorgaben();
   merken();
-  r.elemente.push({ typ, wand: ansicht.w, von: 'l', x: Math.round(L * ((belegt % 5) + 1) / 6 * 100) / 100, y: BAUTEILE[typ].y, anzahl: 1, gemessen: { x: false, y: false } });
+  r.elemente.push({ typ, wand: ansicht.w, von: 'l', x: Math.round(L * ((belegt % 5) + 1) / 6 * 100) / 100, y: v.hoehe[typ], anzahl: v.anzahl, ...(v.hoch ? { hoch: true } : {}), gemessen: { x: false, y: false } });
   ziel = { art: 'elem', k: r.elemente.length - 1, feld: 'l' };
   speichern();
   zeigen();
@@ -601,7 +598,18 @@ function zeigeWandPanel() {
   const inhalt = [];
   if (ziel?.art === 'elem') {
     const el = r.elemente[ziel.k];
-    inhalt.push(kopf(`${BAUTEILE[el.typ].name} ${ziel.k + 1}`, 'Bis zur Mitte messen', wertTaste()));
+    inhalt.push(kopf(`${BAUTEILE[el.typ].name} ${ziel.k + 1}${el.art ? ' · ' + el.art : ''}`, 'Bis zur Mitte messen', wertTaste()));
+    const arten = aktiveArten(el.typ);
+    // Eine inzwischen ausgeblendete oder gelöschte Art bleibt am Bauteil wählbar
+    if (el.art && !arten.some(a => a.name === el.art)) arten.push({ name: el.art, kurz: el.kurz });
+    const waehle = a => () => {
+      merken();
+      if (a) { el.art = a.name; el.kurz = a.kurz; } else { delete el.art; delete el.kurz; }
+      speichern();
+      zeigen();
+    };
+    if (arten.length) inhalt.push(h('div', { className: 'reihe arten' }, ...[null, ...arten].map(a =>
+      taste(a ? a.name : 'Normal', waehle(a), { ariaPressed: String((a?.name ?? '') === (el.art ?? '')) }))));
     const links = mitteX(el, L);
     inhalt.push(h('div', { className: 'reihe felder' }, ...[['l', 'Von links', links, el.gemessen.x && el.von === 'l'], ['r', 'Von rechts', L - links, el.gemessen.x && el.von === 'r'], ['y', 'Höhe', el.y, el.gemessen.y]]
       .map(([feld, name, wert, gemessen]) => h('button', { className: [ziel.feld === feld ? 'aktiv' : '', gemessen ? '' : 'schaetz'].join(' '), onclick: () => { ziel = { ...ziel, feld }; zeigen(); } },
@@ -618,7 +626,7 @@ function zeigeWandPanel() {
       taste(el.hoch ? '▯ Hochformat' : '▭ Querformat', () => { merken(); el.hoch = !el.hoch; speichern(); zeigen(); }, { ariaLabel: 'Ausrichtung drehen, jetzt ' + (el.hoch ? 'Hochformat' : 'Querformat') })));
     if (el.notiz) inhalt.push(h('p', { className: 'notiz', textContent: el.notiz }));
   } else {
-    if (ziel?.art === 'hoehe') inhalt.push(kopf('Raumhöhe', 'Vom Boden zur Decke messen', wertTaste()));
+    if (ziel?.art === 'hoehe') inhalt.push(kopf('Raumhöhe', r.hSchaetz ? 'Vorgabe, noch nicht gemessen' : 'Vom Boden zur Decke messen', wertTaste()));
     else inhalt.push(kopf('Blick auf die Wand', 'Hinzufügen, dann verschieben oder messen'));
     inhalt.push(h('div', { className: 'reihe breit' },
       taste('+ Steckdose', () => neuesBauteil('steckdose'), { className: 'haupt' }),
@@ -697,7 +705,8 @@ async function raumLoeschen() {
 
 function raumAnlegen(punkte) {
   merken();
-  projekt().raeume.push(anpassen({ name: 'Raum ' + (projekt().raeume.length + 1), punkte, masse: punkte.map(() => null) }));
+  const { raumhoehe } = vorgaben();
+  projekt().raeume.push(anpassen({ name: 'Raum ' + (projekt().raeume.length + 1), punkte, masse: punkte.map(() => null), ...(raumhoehe ? { h: raumhoehe, hSchaetz: true } : {}) }));
   speichern();
   ecken = [];
   gehe('raum', { r: projekt().raeume.length - 1 }, true);
@@ -1016,6 +1025,8 @@ function grundrissBlatt(punkte) {
   return { b, h: Math.min(h, bh * massstab + 2 * rand) };
 }
 
+const hoehenText = r => r.h && r.hSchaetz ? `${zahl(r.h)} m (Vorgabe)` : r.h ? `${zahl(r.h)} m` : '–';
+
 function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, deckblatt, fotos = {} }) {
   const datum = new Date().toLocaleDateString('de-DE');
   const wert = (x, einheit) => x == null ? '–' : `${zahl(x)} ${einheit}`;
@@ -1026,7 +1037,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, d
     if (raeume.length > 1) {
       pdf.seite(p.name, `Übersicht, ${datum}`);
       pdf.tabelle(['Raum', 'Bodenfläche', 'Wandfläche', 'Raumhöhe'], [
-        ...raeume.map(r => { const k = kennzahlen(r); return [r.name, wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(r.h, 'm')]; }),
+        ...raeume.map(r => { const k = kennzahlen(r); return [r.name, wert(k.boden, 'm²'), wert(k.wand, 'm²'), hoehenText(r)]; }),
         ['Summe der vermessenen Räume', wert(summe(raeume, 'boden'), 'm²'), wert(summe(raeume, 'wand'), 'm²'), ''],
       ], [2, 1, 1, 1]);
     }
@@ -1037,7 +1048,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, d
       pdf.seite(r.name, `${p.name}, ${datum}`);
       pdf.plan(svg, blatt.b / blatt.h, blatt.b);
       pdf.tabelle(['Bodenfläche', 'Wandfläche', 'Umfang', 'Raumhöhe', 'Raumvolumen'],
-        [[wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(k.fest ? k.umfang : null, 'm'), wert(r.h, 'm'), wert(k.volumen, 'm³')]], [1, 1, 1, 1, 1]);
+        [[wert(k.boden, 'm²'), wert(k.wand, 'm²'), wert(k.fest ? k.umfang : null, 'm'), hoehenText(r), wert(k.volumen, 'm³')]], [1, 1, 1, 1, 1]);
       if (tabellen) {
         pdf.tabelle(['Wand', 'Länge', 'Herkunft'], r.masse.map((m, i) => [buchstabe(i),
           m != null ? zahl(m, 3) + ' m' : k.fest ? zahl(k.laengen[i], 3) + ' m' : '–',
@@ -1080,7 +1091,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, d
         const netto = brutto == null ? null : Math.max(0, brutto - offen.reduce((s, o) => s + o.b * o.h, 0));
         const klein = element('svg', {});
         grundriss(klein, r, { breite: 120, hoehe: 120, klein: true, ziel: { art: 'wand', i: w } });
-        pdf.kennwerte([['Wandlänge', wert(k.fest ? L : null, 'm')], ['Wandhöhe', wert(r.h, 'm')], ['Bruttowandfläche', wert(brutto, 'm²')], ['Nettowandfläche', wert(netto, 'm²')]], klein, 32);
+        pdf.kennwerte([['Wandlänge', wert(k.fest ? L : null, 'm')], ['Wandhöhe', hoehenText(r)], ['Bruttowandfläche', wert(brutto, 'm²')], ['Nettowandfläche', wert(netto, 'm²')]], klein, 32);
         pdf.plan(bild, 560 / hoehe, 180);
         const stern = (x, gemessen) => zahl(x) + ' m' + (gemessen ? '' : ' *');
         if (tabellen && offen.length) pdf.tabelle(['Öffnung', 'Von links', 'Breite', 'Von rechts', 'Höhe', 'Brüstung'], offen.map(o => {
@@ -1091,7 +1102,7 @@ function pdfAufbauen(auswahl, { tabellen, notizen, elektro, bemassung, waende, d
         const mitNotiz = notizen && teile.some(({ el }) => el.notiz);
         if (tabellen && teile.length) pdf.tabelle(['Nr.', 'Art', 'Von links', 'Von rechts', 'Höhe', ...(mitNotiz ? ['Notiz'] : [])], teile.map(({ el, k }) => {
           const links = mitteX(el, L);
-          return [k + 1, `${BAUTEILE[el.typ].name}, ${el.anzahl}-fach${el.hoch ? ', hochkant' : ''}`, stern(links, el.gemessen.x && el.von === 'l'), stern(L - links, el.gemessen.x && el.von === 'r'), stern(el.y, el.gemessen.y), ...(mitNotiz ? [el.notiz ?? ''] : [])];
+          return [k + 1, `${BAUTEILE[el.typ].name}${el.art ? ` (${el.art})` : ''}, ${el.anzahl}-fach${el.hoch ? ', hochkant' : ''}`, stern(links, el.gemessen.x && el.von === 'l'), stern(L - links, el.gemessen.x && el.von === 'r'), stern(el.y, el.gemessen.y), ...(mitNotiz ? [el.notiz ?? ''] : [])];
         }), mitNotiz ? [1, 4, 2.4, 2.4, 2, 5] : [1, 4, 2, 2, 2]);
         // Ohne Maßtabellen bleiben die Notizen trotzdem erhalten
         if (!tabellen && mitNotiz) pdf.tabelle(['Nr.', 'Art', 'Notiz'], teile.filter(({ el }) => el.notiz).map(({ el, k }) => [k + 1, BAUTEILE[el.typ].name, el.notiz]), [1, 3, 10]);
@@ -1130,9 +1141,8 @@ function pdfAuswahl(projekte) {
     raeume.forEach(r => { r.box.onchange = pruefen; });
     return { p, kopf, raeume };
   });
-  // Jedes Mal: alles angehakt außer den Maßtabellen
-  for (const id of ['mitDeckblatt', 'mitElektro', 'mitWaende', 'mitBemassung', 'mitFotos', 'mitNotizen']) $(id).checked = true;
-  $('mitTabellen').checked = false;
+  // Jedes Mal so angehakt, wie in den Einstellungen vorgegeben
+  for (const [id, an] of Object.entries(vorgaben().pdf)) $(id).checked = an;
   $('auswahlraeume').replaceChildren(...gruppen.flatMap(g => [g.kopf.zeile, ...g.raeume.map(r => r.zeile)]));
   $('erstellen').disabled = false;
   const d = $('auswahl');

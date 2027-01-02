@@ -97,7 +97,7 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
         rechteck(cx - s * wb / 2, cy - s * wh / 2, s * wb, s * wh, 'wippe', mindest ? 1.2 : 0.5);
       }
     }
-    schrift(x, y - Math.max(halb, inHoehe(el) * s / 2) - 9 * u - (gewaehlt && !bemassung ? 14 * u : 0), k + 1 + (el.notiz && mindest ? ' ✎' : '') + (el.foto && mindest ? ' 📷' : ''), gewaehlt ? 'wahl' : 'grau', 11);
+    schrift(x, y - Math.max(halb, inHoehe(el) * s / 2) - 9 * u - (gewaehlt && !bemassung ? 14 * u : 0), k + 1 + (el.kurz ? ' ' + el.kurz : '') + (el.notiz && mindest ? ' ✎' : '') + (el.foto && mindest ? ' 📷' : ''), gewaehlt ? 'wahl' : 'grau', 11);
   });
   return { g, u, L, H };
 
@@ -108,7 +108,7 @@ function wandansicht(svg, raum, w, { breite, hoehe, ziel = null, wandfaktor = 1,
     for (const e of [0, L]) svg.append(strecke([e, y - 5 * u], [e, y + 5 * u], 'mass', u));
     for (const e of [0, H]) svg.append(strecke([x - 5 * u, e], [x + 5 * u, e], 'mass', u));
     schrift(L / 2, y + 13 * massfaktor * u, g.fest ? zahl(L) : 'Wandlänge noch offen', g.fest ? '' : 'grau');
-    schrift(x - 11 * massfaktor * u, H / 2, raum.h ? zahl(H) : 'Höhe offen', raum.h ? '' : 'grau', 13, -90);
+    schrift(x - 11 * massfaktor * u, H / 2, raum.h ? zahl(H) : 'Höhe offen', raum.h && !raum.hSchaetz ? '' : 'grau', 13, -90);
   }
 
   // Eine Maßkette aus Stücken { von, bis, gemessen }, waagrecht über oder senkrecht neben der Wand

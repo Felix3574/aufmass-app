@@ -55,13 +55,13 @@ function speichereEinstellung() {
 function zeigeEinstellungen() {
   const dialog = document.getElementById('einstellungen');
   dialog.showModal();
+  zeigeReiter('design');
   dialog.scrollTop = 0;
   dialog.querySelector(':checked').focus({ preventScroll: true });
-  zeigeVorschau();
 }
 
 addEventListener('DOMContentLoaded', () => {
-  for (const feld of document.querySelectorAll('#einstellungen fieldset')) {
+  for (const feld of document.querySelectorAll('#einstellungen fieldset[data-art]')) {
     const art = feld.dataset.art, wahl = feld.querySelector('div');
     for (const [wert, name] of Object.entries(WAHL[art])) {
       const knopf = Object.assign(document.createElement('input'), { type: 'radio', name: art, value: wert, checked: einstellung[art] === wert });
